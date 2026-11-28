@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTerminal } from '../context/TerminalContext.tsx';
+import { fetchJson } from '../lib/apiClient.ts';
 import {
   Panel,
   SectionHeader,
@@ -73,8 +74,7 @@ export function TechnicalPage() {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/market/stocks/${encodeURIComponent(symbol)}`)
-      .then((r) => r.json())
+    fetchJson<{ prices?: OHLCVBar[] }>(`/api/market/stocks/${encodeURIComponent(symbol)}`)
       .then((d) => {
         if (d.prices) setRawBars(d.prices);
       })

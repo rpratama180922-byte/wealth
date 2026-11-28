@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase.ts';
+import { fetchJson } from '../lib/apiClient.ts';
 import {
   reconcilePortfolioLedger,
   type CostBasisMethod,
@@ -579,12 +580,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       } else if (idTokenRef.current) {
         headers.set('Authorization', `Bearer ${idTokenRef.current}`);
       }
-      const res = await fetch(url, { ...init, headers });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error((data as { message?: string }).message || `HTTP ${res.status}`);
-      }
-      return data as T;
+      return fetchJson<T>(url, { ...init, headers });
     },
     [user]
   );
@@ -593,8 +589,8 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     if (!opts?.silent) setMarketLoading(true);
     try {
       const [ov, st] = await Promise.all([
-        fetch('/api/market/overview').then((r) => r.json()),
-        fetch('/api/market/stocks').then((r) => r.json()),
+        fetchJson<MarketOverview>('/api/market/overview'),
+        fetchJson<{ stocks: StockSummary[]; freshness?: { lastSyncedAt?: string | null } }>('/api/market/stocks'),
       ]);
       if (ov && ov.indices) setOverview(ov);
       if (st && st.stocks) setStocks(st.stocks);
@@ -610,11 +606,11 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const syncLiveMarket = useCallback(async () => {
     setSyncingLive(true);
     try {
-      const res = await fetch('/api/market/sync', {
+      const res = await fetchJson<{ status?: string; updatedSymbols?: string[] }>('/api/market/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
-      }).then((r) => r.json());
+      });
       await refreshMarket({ silent: true });
       const count = Array.isArray(res?.updatedSymbols) ? res.updatedSymbols.length : 0;
       notify('success', `Data live BEI tersinkronisasi (${res?.status ?? 'OK'}): ${count} instrumen diperbarui.`);
@@ -1330,14 +1326,17 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       const nextRules = [newRule, ...previewPortfolioAlertRules];
 
       try {
-        const evalRes = await fetch('/api/portfolio-alerts/preview-evaluate', {
+        const evalRes = await fetchJson<{
+          updatedRules?: PortfolioAlertRule[];
+          notifications?: PortfolioNotificationEvent[];
+        }>('/api/portfolio-alerts/preview-evaluate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             rules: nextRules,
             holdingsByPortfolio: previewHoldingsByPortfolio,
           }),
-        }).then((r) => r.json());
+        });
         const committedRules = Array.isArray(evalRes?.updatedRules)
           ? (evalRes.updatedRules as PortfolioAlertRule[])
           : nextRules;
@@ -1387,14 +1386,17 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
         );
         if (patch.isActive !== false) {
           try {
-            const evalRes = await fetch('/api/portfolio-alerts/preview-evaluate', {
+            const evalRes = await fetchJson<{
+              updatedRules?: PortfolioAlertRule[];
+              notifications?: PortfolioNotificationEvent[];
+            }>('/api/portfolio-alerts/preview-evaluate', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 rules: nextRules,
                 holdingsByPortfolio: previewHoldingsByPortfolio,
               }),
-            }).then((r) => r.json());
+            });
             const committedRules = Array.isArray(evalRes?.updatedRules)
               ? (evalRes.updatedRules as PortfolioAlertRule[])
               : nextRules;
@@ -1446,18 +1448,21 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       const rulesToEval = portfolioId
         ? previewPortfolioAlertRules.filter((r) => r.portfolioId === portfolioId)
         : previewPortfolioAlertRules;
-      const res = await fetch('/api/portfolio-alerts/preview-evaluate', {
+      const res = await fetchJson<{
+        updatedRules?: PortfolioAlertRule[];
+        notifications?: PortfolioNotificationEvent[];
+      }>('/api/portfolio-alerts/preview-evaluate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           rules: rulesToEval,
           holdingsByPortfolio: previewHoldingsByPortfolio,
         }),
-      }).then((r) => r.json());
+      });
 
       const count = Array.isArray(res?.notifications) ? res.notifications.length : 0;
       if (count > 0) {
-        ingestTriggeredNotifications(res.notifications, res.updatedRules);
+        ingestTriggeredNotifications(res.notifications ?? [], res.updatedRules);
       } else {
         if (Array.isArray(res?.updatedRules)) {
           const mapById = new Map((res.updatedRules as PortfolioAlertRule[]).map((r) => [r.id, r]));

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { useTerminal } from '../context/TerminalContext.tsx';
+import { fetchJson } from '../lib/apiClient.ts';
 import { Panel, SectionHeader, PageHeader, MetricStrip, EChartBox, EmptyState } from '../components/ui/TerminalPrimitives.tsx';
 import { MethodologyPopover } from '../components/ui/MethodologyPopover.tsx';
 import { RiskIntelligenceMatrix } from '../components/intelligence/PortfolioIntelligencePanels.tsx';
@@ -25,8 +26,7 @@ export function RiskPage() {
   );
 
   useEffect(() => {
-    fetch('/api/market/indices/%5EJKSE/history')
-      .then((r) => r.json())
+    fetchJson<{ bars?: Array<{ date: string; close: number }> }>('/api/market/indices/%5EJKSE/history')
       .then((d) => {
         if (d.bars) setIhsgPrices(d.bars);
       })
@@ -43,9 +43,8 @@ export function RiskPage() {
     setHistoriesLoading(true);
     Promise.all(
       holdings.slice(0, 10).map((h) =>
-        fetch(`/api/market/stocks/${h.symbol}`)
-          .then((r) => r.json())
-          .then((d) => ({ sym: h.symbol, prices: (d.prices ?? []) as Array<{ date: string; close: number }> }))
+        fetchJson<{ prices?: Array<{ date: string; close: number }> }>(`/api/market/stocks/${h.symbol}`)
+          .then((d) => ({ sym: h.symbol, prices: d.prices ?? [] }))
           .catch(() => ({ sym: h.symbol, prices: [] }))
       )
     )

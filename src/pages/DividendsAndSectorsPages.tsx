@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTerminal } from '../context/TerminalContext.tsx';
+import { fetchJson } from '../lib/apiClient.ts';
 import {
   Panel,
   SectionHeader,
@@ -44,8 +45,7 @@ export function DividendsPage() {
   const [onlyMyHoldings, setOnlyMyHoldings] = useState(false);
 
   useEffect(() => {
-    fetch('/api/market/dividends')
-      .then((r) => r.json())
+    fetchJson<{ dividends?: DividendEventRow[]; corporateActions?: CorporateActionRow[] }>('/api/market/dividends')
       .then((d) => {
         if (d.dividends) setDivList(d.dividends);
         if (d.corporateActions) setActionsList(d.corporateActions);
@@ -229,8 +229,7 @@ export function SectorsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/market/sectors')
-      .then((r) => r.json())
+    fetchJson<{ sectors?: SectorItem[] }>('/api/market/sectors')
       .then((d) => {
         if (d.sectors) setSectorsData(d.sectors);
       })

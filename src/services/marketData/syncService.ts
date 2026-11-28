@@ -702,14 +702,20 @@ const INDEX_YAHOO_MAP: Record<string, string> = {
 
 let liveSyncPromise: Promise<void> | null = null;
 let lastLiveSyncMs = 0;
-const LIVE_SYNC_TTL_MS = 2 * 60 * 1000;
+let liveDataVerifiedInDb = false;
+const LIVE_SYNC_TTL_MS = 5 * 60 * 1000;
 
 export async function ensureLivePricesFresh(force = false): Promise<void> {
-  if (liveSyncPromise && !force) return liveSyncPromise;
-
-  if (!force) {
+  if (force) {
+    if (liveSyncPromise) return liveSyncPromise;
+  } else {
     const now = Date.now();
-    if (now - lastLiveSyncMs < LIVE_SYNC_TTL_MS) {
+    if (liveDataVerifiedInDb && now - lastLiveSyncMs < LIVE_SYNC_TTL_MS) {
+      return;
+    }
+
+    // Never block read requests behind an already-running background sync once DB has live data
+    if (liveSyncPromise && liveDataVerifiedInDb) {
       return;
     }
 
@@ -743,8 +749,27 @@ export async function ensureLivePricesFresh(force = false): Promise<void> {
       const ihsgFetchedMs = ihsgRow?.fetched_at ? new Date(ihsgRow.fetched_at).getTime() : 0;
       const isStaleWindow = !ihsgFetchedMs || now - ihsgFetchedMs > LIVE_SYNC_TTL_MS;
 
-      if (!hasBaselineIndex && !hasBaselineStock && !isStaleWindow) {
-        lastLiveSyncMs = ihsgFetchedMs;
+      if (!hasBaselineIndex && !hasBaselineStock) {
+        liveDataVerifiedInDb = true;
+        if (!isStaleWindow) {
+          lastLiveSyncMs = ihsgFetchedMs;
+          return;
+        }
+        // Serve existing live PostgreSQL rows immediately while refreshing stale quotes in the background
+        if (!liveSyncPromise) {
+          const bgRun = (async () => {
+            try {
+              const svc = new DataSynchronizationService();
+              await svc.syncLivePrices();
+            } catch (err) {
+              console.warn('Background live market sync warning:', err instanceof Error ? err.message : err);
+            } finally {
+              lastLiveSyncMs = Date.now();
+              liveSyncPromise = null;
+            }
+          })();
+          liveSyncPromise = bgRun;
+        }
         return;
       }
     } catch {
@@ -752,10 +777,22 @@ export async function ensureLivePricesFresh(force = false): Promise<void> {
     }
   }
 
+  if (liveSyncPromise) {
+    if (!force) {
+      await Promise.race([
+        liveSyncPromise,
+        new Promise<void>((resolve) => setTimeout(resolve, 15_000)),
+      ]);
+      return;
+    }
+    return liveSyncPromise;
+  }
+
   const run = (async () => {
     try {
       const svc = new DataSynchronizationService();
       await svc.syncLivePrices();
+      liveDataVerifiedInDb = true;
     } catch (err) {
       console.warn('Auto live market sync warning:', err instanceof Error ? err.message : err);
     } finally {
@@ -765,6 +802,13 @@ export async function ensureLivePricesFresh(force = false): Promise<void> {
   })();
 
   liveSyncPromise = run;
+  if (!force) {
+    await Promise.race([
+      run,
+      new Promise<void>((resolve) => setTimeout(resolve, 15_000)),
+    ]);
+    return;
+  }
   return run;
 }
 

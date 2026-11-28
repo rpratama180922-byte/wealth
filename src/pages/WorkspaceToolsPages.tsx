@@ -11,6 +11,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useTerminal } from '../context/TerminalContext.tsx';
+import { fetchJson } from '../lib/apiClient.ts';
 import {
   Panel,
   SectionHeader,
@@ -556,8 +557,7 @@ export function ReportsPage() {
   const [ihsgBars, setIhsgBars] = useState<Array<{ date: string; close: number }>>([]);
 
   useEffect(() => {
-    fetch('/api/market/indices/%5EJKSE/history')
-      .then((r) => r.json())
+    fetchJson<{ bars?: Array<{ date: string; close: number }> }>('/api/market/indices/%5EJKSE/history')
       .then((d) => {
         if (d.bars) setIhsgBars(d.bars);
       })
@@ -745,8 +745,7 @@ export function DataCenterPage() {
   const [syncing, setSyncing] = useState(false);
 
   const loadOps = () => {
-    fetch('/api/market/data-ops')
-      .then((r) => r.json())
+    fetchJson<NonNullable<typeof ops>>('/api/market/data-ops')
       .then((d) => setOps(d))
       .catch(() => {});
   };
@@ -758,7 +757,11 @@ export function DataCenterPage() {
   const handleSyncNow = async () => {
     setSyncing(true);
     try {
-      const res = await fetch('/api/market/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.json());
+      const res = await fetchJson<{ status?: string; updatedSymbols?: string[]; processed?: number }>('/api/market/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
       await refreshMarket({ silent: true });
       loadOps();
       const updatedCount = Array.isArray(res.updatedSymbols) ? res.updatedSymbols.length : 0;

@@ -3,6 +3,7 @@ import { RefreshCw, ExternalLink, AlertTriangle, Globe } from 'lucide-react';
 import { Panel, SectionHeader } from '../ui/TerminalPrimitives.tsx';
 import type { DailyBriefPayload, MarketTone } from '../../lib/dailyBrief.ts';
 import { formatPct } from '../../lib/finance.ts';
+import { fetchJson } from '../../lib/apiClient.ts';
 
 interface DailyBriefStatusResponse {
   configured: boolean;
@@ -41,7 +42,7 @@ export function DailyIntelligenceBrief() {
     setErrorMsg(null);
     try {
       const preset = FOCUS_PRESETS.find((p) => p.id === focusId);
-      const res = await fetch('/api/ai/daily-brief', {
+      const data = await fetchJson<DailyBriefPayload>('/api/ai/daily-brief', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -49,11 +50,7 @@ export function DailyIntelligenceBrief() {
           focusHorizon: preset?.promptText || undefined,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.message || 'Gagal menyusun Daily Intelligence Brief.');
-      }
-      setBrief(data as DailyBriefPayload);
+      setBrief(data);
       setStatusData((prev) => (prev ? { ...prev, configured: true } : prev));
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal menghubungi layanan AI.');
@@ -65,9 +62,8 @@ export function DailyIntelligenceBrief() {
   useEffect(() => {
     let active = true;
     setChecking(true);
-    fetch('/api/ai/daily-brief')
-      .then(async (r) => {
-        const data = (await r.json()) as DailyBriefStatusResponse;
+    fetchJson<DailyBriefStatusResponse>('/api/ai/daily-brief')
+      .then(async (data) => {
         if (!active) return;
         setStatusData(data);
         if (data.brief) {

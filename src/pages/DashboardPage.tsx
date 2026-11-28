@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, SlidersHorizontal, AlertTriangle, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useTerminal } from '../context/TerminalContext.tsx';
+import { fetchJson } from '../lib/apiClient.ts';
 import {
   PageHeader,
   Panel,
@@ -83,15 +84,13 @@ export function DashboardPage() {
     initialMountRef.current = false;
     if (syncEpoch) prevSyncEpochRef.current = syncEpoch;
 
-    fetch('/api/market/indices/%5EJKSE/history')
-      .then((r) => r.json())
+    fetchJson<{ bars?: Array<{ date: string; close: number }> }>('/api/market/indices/%5EJKSE/history')
       .then((d) => {
         if (d.bars) setIhsgBars(d.bars);
       })
       .catch(() => {});
 
-    fetch('/api/market/sectors')
-      .then((r) => r.json())
+    fetchJson<{ sectors?: typeof sectorsData }>('/api/market/sectors')
       .then((d) => {
         if (Array.isArray(d.sectors)) setSectorsData(d.sectors);
       })
@@ -126,9 +125,8 @@ export function DashboardPage() {
     let active = true;
     Promise.all(
       topSymbols.map((sym) =>
-        fetch(`/api/market/stocks/${sym}`)
-          .then((r) => r.json())
-          .then((d) => ({ sym, prices: (d.prices ?? []) as Array<{ date: string; close: number }> }))
+        fetchJson<{ prices?: Array<{ date: string; close: number }> }>(`/api/market/stocks/${sym}`)
+          .then((d) => ({ sym, prices: d.prices ?? [] }))
           .catch(() => ({ sym, prices: [] }))
       )
     ).then((results) => {

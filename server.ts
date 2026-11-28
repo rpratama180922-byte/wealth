@@ -35,6 +35,16 @@ async function startServer() {
     res.status(404).json({ error: 'NOT_FOUND', message: 'Endpoint API tidak ditemukan.' });
   });
 
+  // Ensure unexpected Express errors on /api/* always return JSON instead of default HTML
+  app.use('/api', (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error('Unhandled /api error:', err);
+    if (res.headersSent) return;
+    res.status(500).json({
+      error: 'INTERNAL_ERROR',
+      message: err instanceof Error ? err.message : 'Terjadi kesalahan internal server.',
+    });
+  });
+
   if (!isProd) {
     const vite = await createViteServer({
       server: { middlewareMode: true },

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Plus, Trash2, ArrowRight, RefreshCw, AlertCircle, Bell } from 'lucide-react';
 import { useTerminal } from '../context/TerminalContext.tsx';
+import { fetchJson } from '../lib/apiClient.ts';
 import {
   Panel,
   SectionHeader,
@@ -49,8 +50,7 @@ export function PortfolioListPage() {
   const [holdingPriceMap, setHoldingPriceMap] = useState<Record<string, Array<{ date: string; close: number }>>>({});
 
   useEffect(() => {
-    fetch('/api/market/indices/%5EJKSE/history')
-      .then((r) => r.json())
+    fetchJson<{ bars?: Array<{ date: string; close: number }> }>('/api/market/indices/%5EJKSE/history')
       .then((d) => {
         if (d.bars) setIhsgBars(d.bars);
       })
@@ -67,9 +67,8 @@ export function PortfolioListPage() {
     let active = true;
     Promise.all(
       topActiveSymbols.map((sym) =>
-        fetch(`/api/market/stocks/${sym}`)
-          .then((r) => r.json())
-          .then((d) => ({ sym, prices: (d.prices ?? []) as Array<{ date: string; close: number }> }))
+        fetchJson<{ prices?: Array<{ date: string; close: number }> }>(`/api/market/stocks/${sym}`)
+          .then((d) => ({ sym, prices: d.prices ?? [] }))
           .catch(() => ({ sym, prices: [] }))
       )
     ).then((res) => {

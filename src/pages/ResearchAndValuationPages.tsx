@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { Sparkles, AlertTriangle } from 'lucide-react';
 import { useTerminal } from '../context/TerminalContext.tsx';
+import { fetchJson } from '../lib/apiClient.ts';
 import {
   Panel,
   SectionHeader,
@@ -51,8 +52,7 @@ export function ValuationPage() {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/market/stocks/${encodeURIComponent(symbol)}`)
-      .then((r) => r.json())
+    fetchJson<typeof detail>(`/api/market/stocks/${encodeURIComponent(symbol)}`)
       .then((d) => setDetail(d))
       .catch(() => setDetail(null))
       .finally(() => setLoading(false));

@@ -11,6 +11,7 @@ import {
   ArrowUpDown,
 } from 'lucide-react';
 import { useTerminal } from '../context/TerminalContext.tsx';
+import { fetchJson } from '../lib/apiClient.ts';
 import {
   Panel,
   SectionHeader,
@@ -54,8 +55,7 @@ export function MarketsPage() {
   const syncEpoch = overview?.freshness?.lastSyncedAt ?? lastSyncedAt ?? overview?.freshness?.latestDate;
 
   useEffect(() => {
-    fetch(`/api/market/indices/${encodeURIComponent(selectedIndex)}/history`)
-      .then((r) => r.json())
+    fetchJson<{ bars?: LWBar[] }>(`/api/market/indices/${encodeURIComponent(selectedIndex)}/history`)
       .then((d) => {
         if (d.bars) setIndexBars(d.bars);
       })
@@ -520,10 +520,8 @@ export function StockDetailPage() {
     if (!symbol) return;
     setLoading(true);
     setError(null);
-    fetch(`/api/market/stocks/${encodeURIComponent(symbol.toUpperCase())}`)
-      .then(async (r) => {
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.message || 'Emiten tidak ditemukan.');
+    fetchJson<StockDetailPayload>(`/api/market/stocks/${encodeURIComponent(symbol.toUpperCase())}`)
+      .then((d) => {
         setDetail(d);
       })
       .catch((e) => setError(e instanceof Error ? e.message : 'Gagal memuat emiten.'))
