@@ -23,8 +23,13 @@ import {
   Search,
   Sun,
   Moon,
-  LogIn,
-  LogOut,
+  User,
+  UserPlus,
+  Check,
+  ChevronDown,
+  Pencil,
+  Trash2,
+  Copy,
   Menu,
   X,
   ChevronLeft,
@@ -35,7 +40,12 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useTerminal } from '../../context/TerminalContext.tsx';
-import { formatIDR, formatPct } from '../../lib/finance.ts';
+import { formatCompactIDR, formatIDR, formatPct } from '../../lib/finance.ts';
+import {
+  computeMarketStripSnapshot,
+  formatCompactVolume,
+  useDebouncedValue,
+} from '../../lib/responsiveTerminal.ts';
 
 interface NavGroup {
   label: string;
@@ -88,14 +98,19 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+const MOBILE_PRIMARY_ROUTES = new Set(['/dashboard', '/markets', '/watchlists', '/portfolio']);
+
 export function TerminalShell({ children }: { children: React.ReactNode }) {
   const {
     theme,
     toggleTheme,
-    user,
-    isAuthenticated,
-    signInWithGoogle,
-    signOutUser,
+    workspaceUser,
+    workspaceUsers,
+    switchWorkspaceUser,
+    createWorkspaceUser,
+    renameWorkspaceUser,
+    deleteWorkspaceUser,
+    notify,
     stocks,
     portfolios,
     activePortfolioId,
@@ -103,6 +118,7 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
     overview,
     syncingLive,
     syncLiveMarket,
+    lastSyncedAt,
     toasts,
     dismissToast,
   } = useTerminal();
@@ -112,13 +128,21 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebouncedValue(searchQuery, 140);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserId, setNewUserId] = useState('');
+  const [showAddUser, setShowAddUser] = useState(false);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editingUserName, setEditingUserName] = useState('');
   const [dbStatus, setDbStatus] = useState<{
     state: 'checking' | 'connected' | 'error';
     latencyMs: number | null;
     checkedAt: string | null;
   }>({ state: 'checking', latencyMs: null, checkedAt: null });
   const searchWrapRef = useRef<HTMLDivElement | null>(null);
+  const userMenuWrapRef = useRef<HTMLDivElement | null>(null);
 
   const checkDbConnectivity = async (signal?: AbortSignal) => {
     setDbStatus((prev) => ({ ...prev, state: 'checking' }));
@@ -159,13 +183,17 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
       if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
         setSearchOpen(false);
       }
+      if (userMenuWrapRef.current && !userMenuWrapRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+        setEditingUserId(null);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     if (!q) return stocks.slice(0, 6);
     return stocks
       .filter(
@@ -175,13 +203,27 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
           s.sectorName.toLowerCase().includes(q)
       )
       .slice(0, 8);
-  }, [searchQuery, stocks]);
+  }, [debouncedSearch, stocks]);
 
   const ihsg = overview?.indices.find((i) => i.symbol === '^JKSE');
+  const marketStrip = useMemo(
+    () => computeMarketStripSnapshot(overview, stocks),
+    [overview, stocks]
+  );
+
+  const syncedTimeShort = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Jakarta',
+      })
+    : null;
+
+  const isSecondaryMobileRoute = !MOBILE_PRIMARY_ROUTES.has(location.pathname);
 
   return (
-    <div className="min-h-screen flex bg-[#F4F6F9] dark:bg-[#0A111D] text-[#0F172A] dark:text-[#E8EEF5]">
-      {/* Mobile overlay */}
+    <div className="wt-dvh-shell flex bg-[#F4F6F9] dark:bg-[#0A111D] text-[#0F172A] dark:text-[#E8EEF5]">
+      {/* Mobile drawer overlay */}
       {mobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px] lg:hidden transition-opacity duration-150"
@@ -190,15 +232,15 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      {/* Persistent Left Navigation Rail */}
+      {/* Persistent Left Navigation Rail (Desktop) + Slide Drawer (Mobile) */}
       <aside
-        className={`print:hidden fixed lg:sticky top-0 left-0 z-50 h-screen flex flex-col bg-white dark:bg-[#0E1726] border-r border-[#E2E8F0] dark:border-[#1F2F46] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`print:hidden fixed lg:sticky top-0 left-0 z-50 h-[100dvh] flex flex-col bg-white dark:bg-[#0E1726] border-r border-[#E2E8F0] dark:border-[#1F2F46] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] wt-safe-top wt-safe-bottom ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${collapsed ? 'w-[68px]' : 'w-[244px]'} shrink-0`}
         aria-label="Navigasi Utama"
       >
         {/* Brand Header */}
-        <div className="h-14 px-3.5 flex items-center justify-between border-b border-[#E2E8F0] dark:border-[#1F2F46] shrink-0">
+        <div className="h-12 sm:h-14 px-3.5 flex items-center justify-between border-b border-[#E2E8F0] dark:border-[#1F2F46] shrink-0">
           <Link
             to="/dashboard"
             className="flex items-center gap-2.5 min-w-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3978E8]/50"
@@ -230,7 +272,7 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Tutup menu navigasi"
-            className="lg:hidden w-9 h-9 flex items-center justify-center rounded-md text-[#475569] dark:text-[#8FA3BC] hover:bg-[#F8FAFC] dark:hover:bg-[#17253B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3978E8]/40"
+            className="lg:hidden min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-md text-[#475569] dark:text-[#8FA3BC] hover:bg-[#F8FAFC] dark:hover:bg-[#17253B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3978E8]/40"
           >
             <X className="w-4 h-4" />
           </button>
@@ -246,7 +288,7 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
               id="mobile-portfolio-select"
               value={activePortfolioId}
               onChange={(e) => setActivePortfolioId(e.target.value)}
-              className="wt-select w-full"
+              className="wt-select w-full !h-9"
             >
               {portfolios.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -257,9 +299,9 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* IHSG Live Benchmark Strip */}
+        {/* IHSG Live Benchmark Strip inside Sidebar */}
         {!collapsed && ihsg && (
-          <div className="px-3.5 py-2.5 border-b border-[#E2E8F0] dark:border-[#1F2F46] bg-[#F8FAFC] dark:bg-[#0B1322]">
+          <div className="px-3.5 py-2 border-b border-[#E2E8F0] dark:border-[#1F2F46] bg-[#F8FAFC] dark:bg-[#0B1322]">
             <div className="flex items-center justify-between text-[11px] gap-1">
               <span className="font-medium text-[#475569] dark:text-[#8FA3BC]">IHSG (^JKSE)</span>
               <div className="flex items-center gap-1.5">
@@ -313,7 +355,7 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
                         to={item.to}
                         title={collapsed ? item.label : undefined}
                         className={({ isActive }) =>
-                          `flex items-center gap-2.5 px-2.5 h-8 rounded-md text-xs font-medium transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3978E8]/40 ${
+                          `flex items-center gap-2.5 px-2.5 min-h-[38px] lg:min-h-0 lg:h-8 rounded-md text-xs font-medium transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3978E8]/40 ${
                             isActive
                               ? 'bg-[#EFF6FF] text-[#1D4ED8] dark:bg-[#3978E8]/16 dark:text-[#84B9FF] border border-[#BFDBFE] dark:border-[#3978E8]/35'
                               : 'text-[#475569] dark:text-[#8FA3BC] hover:bg-[#F8FAFC] dark:hover:bg-[#17253B] hover:text-[#0F172A] dark:hover:text-[#E8EEF5] border border-transparent'
@@ -334,11 +376,11 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
         {/* Bottom Storage Mode */}
         {!collapsed && (
           <div className="px-3.5 py-2.5 border-t border-[#E2E8F0] dark:border-[#1F2F46] text-[11px] text-[#475569] dark:text-[#8FA3BC]">
-            <div className="font-medium text-[#0F172A] dark:text-[#E8EEF5]">
-              {isAuthenticated ? 'Cloud SQL PostgreSQL' : 'Mode Pratinjau Lokal'}
+            <div className="font-medium text-[#0F172A] dark:text-[#E8EEF5] truncate">
+              User: {workspaceUser.name}
             </div>
-            <div className="truncate mt-0.5">
-              {isAuthenticated ? user?.email : 'Masuk Google untuk sinkronisasi'}
+            <div className="font-mono text-[10px] truncate mt-0.5">
+              Cloud SQL · {workspaceUser.id}
             </div>
           </div>
         )}
@@ -346,197 +388,513 @@ export function TerminalShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Single-Row Top Bar */}
-        <header className="print:hidden sticky top-0 z-30 h-11 sm:h-14 bg-white/95 dark:bg-[#0E1726]/95 backdrop-blur-sm border-b border-[#E2E8F0] dark:border-[#1F2F46] px-2.5 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-3">
-          {/* Left Zone: Mobile toggle + Global Stock Search */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-1 min-w-0 max-w-md" ref={searchWrapRef}>
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Buka menu navigasi"
-              className="lg:hidden w-7 h-7 sm:w-9 sm:h-9 flex items-center justify-center rounded-md border border-[#E2E8F0] dark:border-[#1F2F46] bg-[#F8FAFC] dark:bg-[#0B1322] text-[#475569] dark:text-[#8FA3BC] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3978E8]/40"
-            >
-              <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
+        {/* Compact Sticky Single-Row Top Bar */}
+        <header className="print:hidden sticky top-0 z-30 wt-safe-top bg-white/95 dark:bg-[#0E1726]/95 backdrop-blur-sm border-b border-[#E2E8F0] dark:border-[#1F2F46]">
+          <div className="h-11 sm:h-12 px-2 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-3">
+            {/* Left Zone: Mobile toggle + Global Stock Search */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 flex-1 min-w-0 max-w-md" ref={searchWrapRef}>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Buka menu navigasi"
+                className="lg:hidden min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md border border-[#E2E8F0] dark:border-[#1F2F46] bg-[#F8FAFC] dark:bg-[#0B1322] text-[#475569] dark:text-[#8FA3BC] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3978E8]/40"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
 
-            <div className="relative flex-1 min-w-0">
-              <Search className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#64748B] dark:text-[#8FA3BC] absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <label htmlFor="global-stock-search" className="sr-only">
-                Cari emiten BEI berdasarkan ticker atau nama perusahaan
-              </label>
-              <input
-                id="global-stock-search"
-                type="text"
-                value={searchQuery}
-                onFocus={() => setSearchOpen(true)}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setSearchOpen(true);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && searchResults.length > 0) {
-                    navigate(`/stocks/${searchResults[0].symbol}`);
-                    setSearchOpen(false);
-                    setSearchQuery('');
-                  } else if (e.key === 'Escape') {
-                    setSearchOpen(false);
-                  }
-                }}
-                placeholder="Cari saham (BBCA...)"
-                className="wt-input w-full pl-6 sm:pl-8 pr-2 sm:pr-3 placeholder:text-[#64748B] dark:placeholder:text-[#7E92AC]"
-              />
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-[#64748B] dark:text-[#8FA3BC] absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <label htmlFor="global-stock-search" className="sr-only">
+                  Cari emiten BEI berdasarkan ticker atau nama perusahaan
+                </label>
+                <input
+                  id="global-stock-search"
+                  type="text"
+                  value={searchQuery}
+                  onFocus={() => setSearchOpen(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchOpen(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && searchResults.length > 0) {
+                      navigate(`/stocks/${searchResults[0].symbol}`);
+                      setSearchOpen(false);
+                      setSearchQuery('');
+                    } else if (e.key === 'Escape') {
+                      setSearchOpen(false);
+                    }
+                  }}
+                  placeholder="Cari saham (BBCA...)"
+                  className="wt-input w-full !h-8 pl-7 sm:pl-8 pr-2 sm:pr-3 placeholder:text-[#64748B] dark:placeholder:text-[#7E92AC]"
+                />
 
-              {searchOpen && searchResults.length > 0 && (
-                <div className="absolute left-0 right-0 top-9 z-50 bg-white dark:bg-[#111C2D] border border-[#E2E8F0] dark:border-[#2E4362] rounded-lg shadow-lg max-h-80 overflow-y-auto">
-                  {searchResults.map((s) => (
-                    <button
-                      key={s.symbol}
-                      type="button"
-                      onClick={() => {
-                        navigate(`/stocks/${s.symbol}`);
-                        setSearchOpen(false);
-                        setSearchQuery('');
-                      }}
-                      className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-[#F8FAFC] dark:hover:bg-[#17253B] border-b last:border-b-0 border-[#E2E8F0]/70 dark:border-[#1F2F46]/70 transition-colors duration-120"
-                    >
-                      <div className="min-w-0 pr-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                            {s.symbol}
-                          </span>
-                          <span className="text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate">
-                            {s.sectorName}
-                          </span>
+                {searchOpen && searchResults.length > 0 && (
+                  <div className="absolute left-0 right-0 top-9 z-50 bg-white dark:bg-[#111C2D] border border-[#E2E8F0] dark:border-[#2E4362] rounded-lg shadow-lg max-h-80 overflow-y-auto">
+                    {searchResults.map((s) => (
+                      <button
+                        key={s.symbol}
+                        type="button"
+                        onClick={() => {
+                          navigate(`/stocks/${s.symbol}`);
+                          setSearchOpen(false);
+                          setSearchQuery('');
+                        }}
+                        className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-[#F8FAFC] dark:hover:bg-[#17253B] border-b last:border-b-0 border-[#E2E8F0]/70 dark:border-[#1F2F46]/70 transition-colors duration-120"
+                      >
+                        <div className="min-w-0 pr-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                              {s.symbol}
+                            </span>
+                            <span className="text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate">
+                              {s.sectorName}
+                            </span>
+                          </div>
+                          <div className="text-xs text-[#0F172A] dark:text-[#E8EEF5] truncate">{s.name}</div>
                         </div>
-                        <div className="text-xs text-[#0F172A] dark:text-[#E8EEF5] truncate">{s.name}</div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="font-mono tabular-nums text-xs font-medium">{formatIDR(s.close)}</div>
-                        <div
-                          className={`font-mono tabular-nums text-[11px] ${
-                            s.changePct >= 0
-                              ? 'text-[#0D946C] dark:text-[#16A37B]'
-                              : 'text-[#D63C49] dark:text-[#E15B64]'
-                          }`}
-                        >
-                          {formatPct(s.changePct)}
+                        <div className="text-right shrink-0">
+                          <div className="font-mono tabular-nums text-xs font-medium">{formatIDR(s.close)}</div>
+                          <div
+                            className={`font-mono tabular-nums text-[11px] ${
+                              s.changePct >= 0
+                                ? 'text-[#0D946C] dark:text-[#16A37B]'
+                                : 'text-[#D63C49] dark:text-[#E15B64]'
+                            }`}
+                          >
+                            {formatPct(s.changePct)}
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
 
-          {/* Right Zone: DB Status + Active Portfolio Switcher + Theme + Auth */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              data-testid="db-status-indicator"
-              onClick={() => checkDbConnectivity()}
-              title={
-                dbStatus.state === 'connected'
-                  ? `Cloud SQL PostgreSQL terhubung (${dbStatus.latencyMs ?? 0} ms) — Klik untuk verifikasi ulang`
-                  : dbStatus.state === 'error'
-                    ? 'Koneksi Cloud SQL terputus — Klik untuk coba ulang'
-                    : 'Memeriksa koneksi Cloud SQL PostgreSQL...'
-              }
-              aria-label={
-                dbStatus.state === 'connected'
-                  ? `Status koneksi database Cloud SQL: Terhubung (${dbStatus.latencyMs ?? 0} ms)`
-                  : dbStatus.state === 'error'
-                    ? 'Status koneksi database Cloud SQL: Terputus'
-                    : 'Status koneksi database Cloud SQL: Memeriksa'
-              }
-              className="wt-btn-secondary !px-2 sm:!px-2.5"
-            >
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${
+            {/* Right Zone: DB Status + Active Portfolio Switcher + Theme + Workspace User */}
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="db-status-indicator"
+                onClick={() => checkDbConnectivity()}
+                title={
                   dbStatus.state === 'connected'
-                    ? 'bg-[#16A37B]'
+                    ? `Cloud SQL PostgreSQL terhubung (${dbStatus.latencyMs ?? 0} ms) — Klik untuk verifikasi ulang`
                     : dbStatus.state === 'error'
-                      ? 'bg-[#E15B64]'
-                      : 'bg-[#E5A33D] animate-pulse'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="hidden md:inline">
-                {dbStatus.state === 'connected'
-                  ? 'Cloud SQL'
-                  : dbStatus.state === 'error'
-                    ? 'DB Terputus'
-                    : 'Cek DB...'}
-              </span>
-              {dbStatus.state === 'connected' && dbStatus.latencyMs !== null && (
-                <span className="hidden xl:inline font-mono tabular-nums text-[11px] text-[#475569] dark:text-[#8FA3BC]">
-                  {dbStatus.latencyMs}ms
+                      ? 'Koneksi Cloud SQL terputus — Klik untuk coba ulang'
+                      : 'Memeriksa koneksi Cloud SQL PostgreSQL...'
+                }
+                aria-label={
+                  dbStatus.state === 'connected'
+                    ? `Status koneksi database Cloud SQL: Terhubung (${dbStatus.latencyMs ?? 0} ms)`
+                    : dbStatus.state === 'error'
+                      ? 'Status koneksi database Cloud SQL: Terputus'
+                      : 'Status koneksi database Cloud SQL: Memeriksa'
+                }
+                className="wt-btn-secondary !h-8 !px-2 sm:!px-2.5"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    dbStatus.state === 'connected'
+                      ? 'bg-[#16A37B]'
+                      : dbStatus.state === 'error'
+                        ? 'bg-[#E15B64]'
+                        : 'bg-[#E5A33D] animate-pulse'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="hidden md:inline">
+                  {dbStatus.state === 'connected'
+                    ? 'Cloud SQL'
+                    : dbStatus.state === 'error'
+                      ? 'DB Terputus'
+                      : 'Cek DB...'}
                 </span>
-              )}
-            </button>
+                {dbStatus.state === 'connected' && dbStatus.latencyMs !== null && (
+                  <span className="hidden xl:inline font-mono tabular-nums text-[11px] text-[#475569] dark:text-[#8FA3BC]">
+                    {dbStatus.latencyMs}ms
+                  </span>
+                )}
+              </button>
 
-            <div className="hidden sm:flex items-center gap-1.5">
-              <label htmlFor="active-portfolio-select" className="sr-only">
-                Pilih portofolio aktif
-              </label>
-              <select
-                id="active-portfolio-select"
-                value={activePortfolioId}
-                onChange={(e) => setActivePortfolioId(e.target.value)}
-                className="wt-select max-w-[240px]"
+              <div className="hidden sm:flex items-center gap-1.5">
+                <label htmlFor="active-portfolio-select" className="sr-only">
+                  Pilih portofolio aktif
+                </label>
+                <select
+                  id="active-portfolio-select"
+                  value={activePortfolioId}
+                  onChange={(e) => setActivePortfolioId(e.target.value)}
+                  className="wt-select max-w-[200px] lg:max-w-[240px]"
+                >
+                  {portfolios.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? 'Ubah ke mode terang' : 'Ubah ke mode gelap'}
+                className="wt-btn-secondary !h-8 !w-8 !px-0"
               >
-                {portfolios.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              </button>
+
+              <div className="relative" ref={userMenuWrapRef}>
+                <button
+                  type="button"
+                  data-testid="workspace-user-switcher"
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                  aria-expanded={userMenuOpen}
+                  aria-label={`Profil user aktif: ${workspaceUser.name}`}
+                  className="wt-btn-secondary !h-8 !px-2 sm:!px-2.5 max-w-[104px] sm:max-w-[180px]"
+                >
+                  <User className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA] shrink-0" />
+                  <span className="truncate text-[11px] sm:text-xs font-medium">{workspaceUser.name}</span>
+                  <ChevronDown className="w-3 h-3 shrink-0 opacity-70" />
+                </button>
+
+                {userMenuOpen && (
+                  <div
+                    className="absolute right-0 top-10 z-50 w-[min(calc(100vw-1rem),20rem)] rounded-lg border border-[#E2E8F0] dark:border-[#2E4362] bg-white dark:bg-[#111C2D] shadow-xl p-3 space-y-2.5 text-xs"
+                    data-testid="workspace-user-menu"
+                  >
+                    <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-[#1F2F46] pb-2">
+                      <div>
+                        <div className="font-semibold text-[#0F172A] dark:text-[#E8EEF5]">
+                          Workspace Per User
+                        </div>
+                        <div className="text-[10px] text-[#475569] dark:text-[#8FA3BC]">
+                          Data tersimpan terpisah per user tanpa login Google
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1 max-h-52 overflow-y-auto">
+                      {workspaceUsers.map((u) => {
+                        const isActive = u.id === workspaceUser.id;
+                        const isEditing = editingUserId === u.id;
+                        return (
+                          <div
+                            key={u.id}
+                            className={`flex items-center justify-between gap-1.5 p-2 rounded-md border transition-colors ${
+                              isActive
+                                ? 'border-[#2563EB]/45 dark:border-[#3978E8]/50 bg-[#EFF6FF]/70 dark:bg-[#3978E8]/12'
+                                : 'border-transparent hover:bg-[#F8FAFC] dark:hover:bg-[#17253B]'
+                            }`}
+                          >
+                            {isEditing ? (
+                              <form
+                                className="flex-1 flex items-center gap-1"
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  renameWorkspaceUser(u.id, editingUserName);
+                                  setEditingUserId(null);
+                                }}
+                              >
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={editingUserName}
+                                  onChange={(e) => setEditingUserName(e.target.value)}
+                                  aria-label="Ubah nama user"
+                                  className="wt-input !h-7 flex-1 text-xs"
+                                />
+                                <button type="submit" className="wt-btn-primary !h-7 !px-2 text-[11px]">
+                                  Simpan
+                                </button>
+                              </form>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    switchWorkspaceUser(u.id);
+                                    setUserMenuOpen(false);
+                                  }}
+                                  className="flex-1 min-w-0 text-left flex items-center gap-2"
+                                >
+                                  <span
+                                    className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                                      isActive
+                                        ? 'bg-[#2563EB] text-white'
+                                        : 'bg-[#E2E8F0] dark:bg-[#1F2F46] text-[#475569] dark:text-[#8FA3BC]'
+                                    }`}
+                                  >
+                                    {isActive ? <Check className="w-2.5 h-2.5" /> : <User className="w-2.5 h-2.5" />}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="font-medium text-[#0F172A] dark:text-[#E8EEF5] truncate">
+                                      {u.name}
+                                    </div>
+                                    <div className="font-mono text-[10px] text-[#475569] dark:text-[#8FA3BC] truncate">
+                                      {u.id}
+                                    </div>
+                                  </div>
+                                </button>
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    title="Salin ID User"
+                                    aria-label={`Salin ID ${u.name}`}
+                                    onClick={() => {
+                                      navigator.clipboard?.writeText(u.id).catch(() => {});
+                                      notify('info', `ID User "${u.id}" disalin.`);
+                                    }}
+                                    className="p-1.5 rounded text-[#475569] dark:text-[#8FA3BC] hover:text-[#0F172A] dark:hover:text-[#E8EEF5]"
+                                  >
+                                    <Copy className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="Ubah Nama User"
+                                    aria-label={`Ubah nama ${u.name}`}
+                                    onClick={() => {
+                                      setEditingUserId(u.id);
+                                      setEditingUserName(u.name);
+                                    }}
+                                    className="p-1.5 rounded text-[#475569] dark:text-[#8FA3BC] hover:text-[#2563EB] dark:hover:text-[#60A5FA]"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                  {workspaceUsers.length > 1 && (
+                                    <button
+                                      type="button"
+                                      title="Hapus Profil User"
+                                      aria-label={`Hapus ${u.name}`}
+                                      onClick={() => deleteWorkspaceUser(u.id)}
+                                      className="p-1.5 rounded text-[#475569] dark:text-[#8FA3BC] hover:text-[#D63C49] dark:hover:text-[#E15B64]"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {showAddUser ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!newUserName.trim()) return;
+                          createWorkspaceUser(newUserName, newUserId || undefined);
+                          setNewUserName('');
+                          setNewUserId('');
+                          setShowAddUser(false);
+                          setUserMenuOpen(false);
+                        }}
+                        className="pt-2 border-t border-[#E2E8F0] dark:border-[#1F2F46] space-y-2"
+                      >
+                        <div>
+                          <label htmlFor="new-ws-user-name" className="block text-[10px] font-medium text-[#475569] dark:text-[#8FA3BC] mb-1">
+                            Nama User Baru
+                          </label>
+                          <input
+                            id="new-ws-user-name"
+                            type="text"
+                            required
+                            minLength={2}
+                            maxLength={60}
+                            value={newUserName}
+                            onChange={(e) => setNewUserName(e.target.value)}
+                            placeholder="Contoh: Budi / Portofolio Keluarga"
+                            className="wt-input w-full !h-8 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="new-ws-user-id" className="block text-[10px] font-medium text-[#475569] dark:text-[#8FA3BC] mb-1">
+                            ID User Kustom (Opsional, untuk muat ulang data lama)
+                          </label>
+                          <input
+                            id="new-ws-user-id"
+                            type="text"
+                            maxLength={48}
+                            value={newUserId}
+                            onChange={(e) => setNewUserId(e.target.value)}
+                            placeholder="Otomatis jika dikosongkan"
+                            className="wt-input w-full !h-8 font-mono text-xs"
+                          />
+                        </div>
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setShowAddUser(false)}
+                            className="wt-btn-secondary !h-7 !px-2.5 text-[11px]"
+                          >
+                            Batal
+                          </button>
+                          <button type="submit" className="wt-btn-primary !h-7 !px-3 text-[11px]">
+                            Buat &amp; Masuk
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowAddUser(true)}
+                        className="wt-btn-primary w-full !h-8 text-xs"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>Tambah / Muat User Lain</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Ubah ke mode terang' : 'Ubah ke mode gelap'}
-              className="wt-btn-secondary !w-7 sm:!w-8 !px-0"
-            >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-            </button>
-
-            {isAuthenticated ? (
-              <button
-                type="button"
-                onClick={signOutUser}
-                aria-label="Keluar dari akun Google"
-                className="wt-btn-secondary !px-2 sm:!px-2.5"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Keluar</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={signInWithGoogle}
-                aria-label="Masuk dengan akun Google untuk sinkronisasi cloud"
-                className="wt-btn-primary !px-2 sm:!px-3"
-              >
-                <LogIn className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                <span className="hidden xs:inline sm:inline">Masuk Google</span>
-                <span className="xs:hidden sm:hidden">Masuk</span>
-              </button>
-            )}
           </div>
         </header>
 
+        {/* Compact Market Overview Top Strip (Desktop horizontal strip + Mobile horizontal ticker) */}
+        <div
+          data-testid="market-overview-strip"
+          aria-label="Strip Ringkasan Pasar BEI"
+          className="print:hidden bg-[#F8FAFC] dark:bg-[#0B1322] border-b border-[#E2E8F0] dark:border-[#1F2F46] px-2.5 sm:px-6"
+        >
+          <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-3 py-1.5 overflow-x-auto wt-no-scrollbar text-[10.5px] sm:text-[11px] font-mono tabular-nums whitespace-nowrap">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <Link
+                to="/markets"
+                className="inline-flex items-center gap-1.5 hover:text-[#2563EB] dark:hover:text-[#60A5FA] transition-colors"
+              >
+                <span className="font-semibold text-[#475569] dark:text-[#8FA3BC]">IHSG</span>
+                <span className="font-semibold text-[#0F172A] dark:text-[#E8EEF5]">
+                  {marketStrip.ihsgClose !== null
+                    ? marketStrip.ihsgClose.toLocaleString('id-ID', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })
+                    : '—'}
+                </span>
+                <span
+                  className={
+                    (marketStrip.ihsgChangePct ?? 0) >= 0
+                      ? 'text-[#0D946C] dark:text-[#16A37B] font-semibold'
+                      : 'text-[#D63C49] dark:text-[#E15B64] font-semibold'
+                  }
+                >
+                  {formatPct(marketStrip.ihsgChangePct)}
+                </span>
+              </Link>
+              <span className="text-[#CBD5E1] dark:text-[#2E4362]" aria-hidden="true">·</span>
+              <span className="text-[#475569] dark:text-[#8FA3BC]">
+                Vol <strong className="text-[#0F172A] dark:text-[#E8EEF5] font-medium">{formatCompactVolume(marketStrip.totalVolume)}</strong>
+              </span>
+              <span className="text-[#CBD5E1] dark:text-[#2E4362]" aria-hidden="true">·</span>
+              <span className="text-[#475569] dark:text-[#8FA3BC]">
+                MCap <strong className="text-[#0F172A] dark:text-[#E8EEF5] font-medium">{formatCompactIDR(marketStrip.totalMarketCap)}</strong>
+              </span>
+              <span className="text-[#CBD5E1] dark:text-[#2E4362]" aria-hidden="true">·</span>
+              <span className="text-[#475569] dark:text-[#8FA3BC]">
+                A/D{' '}
+                <strong className="text-[#0D946C] dark:text-[#16A37B] font-medium">{marketStrip.advancers}</strong>
+                /
+                <strong className="text-[#D63C49] dark:text-[#E15B64] font-medium">{marketStrip.decliners}</strong>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 text-[#475569] dark:text-[#8FA3BC]">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    marketStrip.isMarketOpen ? 'bg-[#16A37B]' : 'bg-[#64748B] dark:bg-[#8FA3BC]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{marketStrip.marketStatusLabel}</span>
+              </span>
+              <span className="text-[#CBD5E1] dark:text-[#2E4362]" aria-hidden="true">·</span>
+              <span>
+                Upd {marketStrip.latestDate}
+                {syncedTimeShort ? ` (${syncedTimeShort} WIB)` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => syncLiveMarket()}
+                disabled={syncingLive}
+                aria-label="Segarkan data pasar BEI"
+                title="Sinkronkan harga live BEI"
+                className="inline-flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA] hover:underline disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${syncingLive ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">{syncingLive ? 'Sync...' : 'Sync'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Main Scrollable Canvas */}
-        <main className="flex-1 min-w-0 p-2.5 sm:p-5 lg:p-6 max-w-[1600px] w-full mx-auto space-y-3 sm:space-y-5 overflow-x-hidden">
+        <main className="flex-1 min-w-0 p-2 sm:p-5 lg:p-6 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-6 max-w-[1600px] w-full mx-auto space-y-3 sm:space-y-4 overflow-x-clip">
           {children}
         </main>
       </div>
 
+      {/* Mobile Sticky Bottom Navigation Bar (5 Thumb-Zone Tabs) */}
+      <nav
+        aria-label="Navigasi Cepat Seluler"
+        data-testid="mobile-bottom-nav"
+        className="print:hidden lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0E1726]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1F2F46] wt-safe-bottom"
+      >
+        <div className="grid grid-cols-5 h-14 items-center">
+          {[
+            { to: '/dashboard', label: 'Home', icon: LayoutDashboard },
+            { to: '/markets', label: 'Pasar', icon: Globe },
+            { to: '/watchlists', label: 'Watchlist', icon: Bookmark },
+            { to: '/portfolio', label: 'Portofolio', icon: Briefcase },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                className={({ isActive }) =>
+                  `flex flex-col items-center justify-center h-full px-1 text-[10px] font-medium tracking-tight transition-colors ${
+                    isActive
+                      ? 'text-[#2563EB] dark:text-[#60A5FA]'
+                      : 'text-[#475569] dark:text-[#8FA3BC] hover:text-[#0F172A] dark:hover:text-[#E8EEF5]'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className="w-[18px] h-[18px]" />
+                    <span className={`mt-0.5 truncate max-w-full ${isActive ? 'font-semibold' : ''}`}>
+                      {tab.label}
+                    </span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Buka menu lainnya"
+            className={`flex flex-col items-center justify-center h-full px-1 text-[10px] font-medium tracking-tight transition-colors ${
+              isSecondaryMobileRoute || mobileOpen
+                ? 'text-[#2563EB] dark:text-[#60A5FA]'
+                : 'text-[#475569] dark:text-[#8FA3BC] hover:text-[#0F172A] dark:hover:text-[#E8EEF5]'
+            }`}
+          >
+            <Menu className="w-[18px] h-[18px]" />
+            <span className="mt-0.5 truncate max-w-full">Lainnya</span>
+          </button>
+        </div>
+      </nav>
+
       {/* Toast Container */}
       {toasts.length > 0 && (
         <div
-          className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+          className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-4 right-2 sm:right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-1rem)] sm:w-full pointer-events-none"
           aria-live="polite"
         >
           {toasts.map((t) => (

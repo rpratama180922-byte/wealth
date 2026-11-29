@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useTerminal, type PortfolioRecord } from '../../context/TerminalContext.tsx';
 import { Panel, SectionHeader, EmptyState, SegmentedControl } from '../ui/TerminalPrimitives.tsx';
+import { NominalInput } from '../ui/NominalInput.tsx';
 import { formatIDR, formatPct } from '../../lib/finance.ts';
 import {
   computeRuleProximity,
@@ -413,20 +414,20 @@ export function PortfolioAlertsPanel({
               <label htmlFor="pa-threshold" className="block font-medium mb-1">
                 {metric === 'PRICE' ? 'Ambang Harga (Rp)' : 'Ambang P/L (%)'}
               </label>
-              <input
+              <NominalInput
                 id="pa-threshold"
-                type="number"
-                step={metric === 'PRICE' ? '25' : '0.5'}
+                allowDecimal={metric === 'PNL_PCT'}
+                allowNegative={metric === 'PNL_PCT'}
                 value={thresholdInput}
-                onChange={(e) => {
-                  setThresholdInput(e.target.value);
+                onValueChange={(_, raw) => {
+                  setThresholdInput(raw);
                   if (formError) setFormError(null);
                 }}
                 placeholder={
                   metric === 'PRICE'
                     ? direction === 'DROP_BELOW'
-                      ? 'mis. 8800'
-                      : 'mis. 11000'
+                      ? 'mis. 8.800'
+                      : 'mis. 11.000'
                     : direction === 'DROP_BELOW'
                       ? 'mis. -8'
                       : 'mis. 15'

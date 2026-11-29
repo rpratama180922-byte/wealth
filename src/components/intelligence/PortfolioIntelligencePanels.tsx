@@ -16,6 +16,7 @@ import {
   SegmentedControl,
   EChartBox,
 } from '../ui/TerminalPrimitives.tsx';
+import { NominalInput } from '../ui/NominalInput.tsx';
 import { MethodologyPopover } from '../ui/MethodologyPopover.tsx';
 import { formatIDR, formatCompactIDR, formatPct, type RiskMetricsResult } from '../../lib/finance.ts';
 import type { PortfolioRecord, StockSummary, UserSettingsData } from '../../context/TerminalContext.tsx';
@@ -608,13 +609,11 @@ export function WealthProjectionLab({
               <label htmlFor="wp-init" className="block text-[11px] text-[#475569] dark:text-[#8FA3BC] mb-1">
                 Modal Awal (IDR)
               </label>
-              <input
+              <NominalInput
                 id="wp-init"
-                type="number"
-                step="1000000"
-                min="0"
+                min={0}
                 value={initialWealth}
-                onChange={(e) => setInitialWealth(Number(e.target.value))}
+                onValueChange={(num) => setInitialWealth(num ?? 0)}
                 className="wt-input w-full font-mono"
               />
             </div>
@@ -622,13 +621,11 @@ export function WealthProjectionLab({
               <label htmlFor="wp-monthly" className="block text-[11px] text-[#475569] dark:text-[#8FA3BC] mb-1">
                 Setoran Bulanan (IDR)
               </label>
-              <input
+              <NominalInput
                 id="wp-monthly"
-                type="number"
-                step="500000"
-                min="0"
+                min={0}
                 value={monthlyContrib}
-                onChange={(e) => setMonthlyContrib(Number(e.target.value))}
+                onValueChange={(num) => setMonthlyContrib(num ?? 0)}
                 className="wt-input w-full font-mono"
               />
             </div>
@@ -650,13 +647,11 @@ export function WealthProjectionLab({
               <label htmlFor="wp-goal" className="block text-[11px] text-[#475569] dark:text-[#8FA3BC] mb-1">
                 Target Kekayaan (IDR)
               </label>
-              <input
+              <NominalInput
                 id="wp-goal"
-                type="number"
-                step="10000000"
-                min="0"
+                min={0}
                 value={goalAmount}
-                onChange={(e) => setGoalAmount(Number(e.target.value))}
+                onValueChange={(num) => setGoalAmount(num ?? 0)}
                 className="wt-input w-full font-mono"
               />
             </div>

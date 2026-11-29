@@ -758,6 +758,79 @@ test('Indonesian Economic Calendar endpoint returns chronological events enriche
   }
 });
 
+test('Per-user X-Workspace-User isolation provisions separate Cloud SQL workspaces without Google Sign-In', async () => {
+  const { default: WebSocket } = await import('ws');
+  const { db } = await import('../db/index.ts');
+  const { users } = await import('../db/schema.ts');
+  const { inArray } = await import('drizzle-orm');
 
+  const suffix = Date.now().toString(36);
+  const userA = `test-ws-a-${suffix}`;
+  const userB = `test-ws-b-${suffix}`;
 
+  const { server, baseUrl } = await startTestServer();
+  const wsUrl = baseUrl.replace(/^http/, 'ws') + '/ws/notifications';
+  let ws: InstanceType<typeof WebSocket> | null = null;
 
+  try {
+    // 1. User A gets automatically provisioned workspace
+    const listARes = await fetch(`${baseUrl}/api/portfolios`, {
+      headers: { 'X-Workspace-User': userA, 'X-Workspace-Name': 'Investor%20Alpha' },
+    });
+    assert.equal(listARes.status, 200);
+    const listAData = await listARes.json();
+    assert.ok(Array.isArray(listAData.portfolios) && listAData.portfolios.length >= 1);
+
+    // 2. User A creates a custom portfolio with 25,000,000 IDR initial cash
+    const createARes = await fetch(`${baseUrl}/api/portfolios`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Workspace-User': userA,
+        'X-Workspace-Name': 'Investor%20Alpha',
+      },
+      body: JSON.stringify({
+        name: 'Portofolio Khusus Alpha',
+        strategyType: 'CORE_VALUE',
+        costBasisMethod: 'AVG_COST',
+        initialCash: 25_000_000,
+      }),
+    });
+    assert.equal(createARes.status, 201);
+
+    // 3. User B gets separate isolated workspace without seeing User A's portfolio
+    const listBRes = await fetch(`${baseUrl}/api/portfolios`, {
+      headers: { 'X-Workspace-User': userB, 'X-Workspace-Name': 'Investor%20Beta' },
+    });
+    assert.equal(listBRes.status, 200);
+    const listBData = await listBRes.json();
+    assert.ok(Array.isArray(listBData.portfolios) && listBData.portfolios.length >= 1);
+    assert.equal(
+      listBData.portfolios.some((p: { name: string }) => p.name === 'Portofolio Khusus Alpha'),
+      false
+    );
+
+    // 4. WebSocket accepts auth:workspace for User A
+    ws = new WebSocket(wsUrl);
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Workspace WS auth timeout')), 5000);
+      ws!.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString()) as Record<string, unknown>;
+        if (msg.type === 'connected') {
+          ws!.send(JSON.stringify({ type: 'auth:workspace', userId: userA, displayName: 'Investor Alpha' }));
+        } else if (msg.type === 'auth:ok') {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      ws!.on('error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  } finally {
+    ws?.close();
+    await db.delete(users).where(inArray(users.uid, [`ws:${userA}`, `ws:${userB}`]));
+    server.close();
+  }
+});

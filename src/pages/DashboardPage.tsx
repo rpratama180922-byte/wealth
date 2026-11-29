@@ -435,7 +435,7 @@ export function DashboardPage() {
       {/* Workspace Mode Tabs + Period Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex max-w-full overflow-x-auto items-center p-0.5 rounded-md bg-white dark:bg-[#111C2D] border border-[#E2E8F0] dark:border-[#1F2F46] gap-0.5"
+          className="inline-flex max-w-full overflow-x-auto wt-no-scrollbar items-center p-0.5 rounded-md bg-white dark:bg-[#111C2D] border border-[#E2E8F0] dark:border-[#1F2F46] gap-0.5"
           role="tablist"
           aria-label="Mode Analisis Dasbor"
         >
@@ -452,7 +452,7 @@ export function DashboardPage() {
               role="tab"
               aria-selected={workspaceTab === tabKey}
               onClick={() => setWorkspaceTab(tabKey)}
-              className={`h-6 px-2 text-[11px] sm:h-7 sm:px-3 sm:text-xs rounded font-medium transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3978E8]/40 ${
+              className={`h-6 px-2 text-[10px] sm:h-7 sm:px-3 sm:text-xs rounded font-medium transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3978E8]/40 ${
                 workspaceTab === tabKey
                   ? 'bg-[#2563EB] dark:bg-[#3978E8] text-white'
                   : 'text-[#475569] dark:text-[#8FA3BC] hover:text-[#0F172A] dark:hover:text-[#E8EEF5]'
@@ -464,8 +464,12 @@ export function DashboardPage() {
         </div>
 
         {workspaceTab !== 'factor' && (
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter Periode Kinerja">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full">
+            <div
+              className="flex items-center gap-1 overflow-x-auto wt-no-scrollbar max-w-full pb-0.5 sm:pb-0 sm:flex-wrap"
+              role="group"
+              aria-label="Filter Periode Kinerja"
+            >
               {(['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', 'ALL', 'CUSTOM'] as DashboardPeriodKey[]).map(
                 (p) => (
                   <button
@@ -601,9 +605,9 @@ export function DashboardPage() {
                       />
                     }
                   />
-                  <div className="p-3">
+                  <div className="p-2.5 sm:p-3">
                     {alignedAnalysis.series.length > 1 ? (
-                      <EChartBox option={primaryChartOption} height={310} testId="dashboard-primary-chart" />
+                      <EChartBox option={primaryChartOption} height={310} mobileHeight={230} testId="dashboard-primary-chart" />
                     ) : (
                       <EmptyState
                         title="Data Kurva Belum Tersedia"
@@ -617,9 +621,9 @@ export function DashboardPage() {
               {widgets.allocation && (
                 <Panel>
                   <SectionHeader title="Alokasi Sektor & Kas RDN" meta={['Nilai Pasar Terkini']} />
-                  <div className="p-3">
+                  <div className="p-2.5 sm:p-3">
                     {sectorAlloc.length > 0 ? (
-                      <EChartBox option={allocOption} height={310} testId="dashboard-allocation-chart" />
+                      <EChartBox option={allocOption} height={310} mobileHeight={230} testId="dashboard-allocation-chart" />
                     ) : (
                       <EmptyState title="Belum Ada Alokasi" description="Belum ada posisi saham atau saldo kas aktif." />
                     )}
@@ -676,21 +680,21 @@ export function DashboardPage() {
                   <table className="w-full text-[11px] sm:text-xs">
                     <thead>
                       <tr className="wt-table-head">
-                        <th className="text-left px-2.5 sm:px-4 py-1.5 sm:py-2 font-medium">Emiten</th>
-                        <th className="text-right px-2 sm:px-3 py-1.5 sm:py-2 font-medium">Nilai Pasar</th>
-                        <th className="text-right px-2 sm:px-3 py-1.5 sm:py-2 font-medium">1H (%)</th>
-                        <th className="text-right px-2 sm:px-3 py-1.5 sm:py-2 font-medium">Unrealized P/L</th>
-                        <th className="text-right px-2.5 sm:px-4 py-1.5 sm:py-2 font-medium">Bobot</th>
+                        <th className="text-left px-2.5 sm:px-4 py-1.5 sm:py-2 font-medium wt-sticky-col">Emiten</th>
+                        <th className="text-right px-2 sm:px-3 py-1.5 sm:py-2 font-medium whitespace-nowrap">Nilai Pasar</th>
+                        <th className="text-right px-2 sm:px-3 py-1.5 sm:py-2 font-medium whitespace-nowrap">1H (%)</th>
+                        <th className="text-right px-2 sm:px-3 py-1.5 sm:py-2 font-medium whitespace-nowrap">Unrealized P/L</th>
+                        <th className="text-right px-2.5 sm:px-4 py-1.5 sm:py-2 font-medium whitespace-nowrap">Bobot</th>
                       </tr>
                     </thead>
                     <tbody>
                       {attributionRows.slice(0, 6).map((h) => (
                         <tr key={h.symbol} className="wt-table-row">
-                          <td className="px-2.5 sm:px-4 py-1.5 sm:py-2.5">
+                          <td className="px-2.5 sm:px-4 py-1.5 sm:py-2.5 wt-sticky-col">
                             <Link to={`/stocks/${h.symbol}`} className="font-mono font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline">
                               {h.symbol}
                             </Link>
-                            <div className="text-[10px] sm:text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[120px] sm:max-w-[160px]">
+                            <div className="text-[10px] sm:text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[100px] sm:max-w-[160px]">
                               {h.assetName}
                             </div>
                           </td>

@@ -9,8 +9,10 @@ import {
   PageHeader,
   MetricStrip,
   SegmentedControl,
+  AdaptiveColumnToggle,
   EmptyState,
 } from '../components/ui/TerminalPrimitives.tsx';
+import { NominalInput } from '../components/ui/NominalInput.tsx';
 import { TransactionModal } from '../components/portfolio/TransactionModal.tsx';
 import { PortfolioAlertsPanel } from '../components/portfolio/PortfolioAlertsPanel.tsx';
 import { AssetAllocationXRay } from '../components/portfolio/AssetAllocationXRay.tsx';
@@ -272,14 +274,12 @@ export function PortfolioListPage() {
                 <label htmlFor="np-cash" className="block text-[11px] font-medium text-[#475569] dark:text-[#8FA3BC] mb-1">
                   Modal Kas Awal RDN (IDR)
                 </label>
-                <input
+                <NominalInput
                   id="np-cash"
-                  type="number"
-                  min="0"
-                  step="100000"
+                  min={0}
                   value={initialCash}
-                  onChange={(e) => setInitialCash(e.target.value)}
-                  placeholder="Opsional (mis. 50000000)"
+                  onValueChange={(_, raw) => setInitialCash(raw)}
+                  placeholder="Opsional (mis. 50.000.000)"
                   className="wt-input w-full font-mono"
                 />
               </div>
@@ -729,21 +729,21 @@ export function PortfolioDetailPage() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="wt-table-head">
-                    <th className="text-left px-4 py-2.5 font-medium">Emiten</th>
-                    <th className="text-right px-3 py-2.5 font-medium">Nilai Saat Ini</th>
-                    <th className="text-right px-3 py-2.5 font-medium">Bobot Aktual</th>
-                    <th className="text-right px-3 py-2.5 font-medium">Target Bobot (%)</th>
-                    <th className="text-right px-3 py-2.5 font-medium">Drift</th>
-                    <th className="text-right px-3 py-2.5 font-medium">Selisih (IDR)</th>
-                    <th className="text-center px-3 py-2.5 font-medium">Aksi</th>
-                    <th className="text-right px-3 py-2.5 font-medium">Rekomendasi Lot</th>
-                    <th className="text-right px-4 py-2.5 font-medium">Est. Biaya & Pajak</th>
+                    <th className="text-left px-3 sm:px-4 py-2.5 font-medium wt-sticky-col">Emiten</th>
+                    <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Nilai Saat Ini</th>
+                    <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Bobot Aktual</th>
+                    <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Target Bobot (%)</th>
+                    <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Drift</th>
+                    <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Selisih (IDR)</th>
+                    <th className="text-center px-3 py-2.5 font-medium whitespace-nowrap">Aksi</th>
+                    <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Rekomendasi Lot</th>
+                    <th className="text-right px-4 py-2.5 font-medium whitespace-nowrap">Est. Biaya & Pajak</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rebalanceIntel.rows.map((r) => (
                     <tr key={r.symbol} className="wt-table-row">
-                      <td className="px-4 py-2.5 font-mono font-semibold text-[#2563EB] dark:text-[#3978E8]">
+                      <td className="px-3 sm:px-4 py-2.5 font-mono font-semibold text-[#2563EB] dark:text-[#3978E8] wt-sticky-col">
                         <Link to={`/stocks/${r.symbol}`} className="hover:underline">{r.symbol}</Link>
                       </td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatIDR(r.currentValue)}</td>
@@ -832,6 +832,7 @@ export function HoldingsPage() {
     activePortfolio?.costBasisMethod ?? settings.costBasisMethod
   );
   const [txModalOpen, setTxModalOpen] = useState(false);
+  const [showAllCols, setShowAllCols] = useState(false);
   const [preselectedAlertSymbol, setPreselectedAlertSymbol] = useState<{ symbol: string; seq: number } | null>(null);
   const alertsSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -903,6 +904,14 @@ export function HoldingsPage() {
         <SectionHeader
           title={`Daftar Kepemilikan Saham (${activePortfolio?.name ?? 'Portofolio'})`}
           meta={[`Metode ${basisOverride}`, `${activeHoldings.length} Emiten Aktif`]}
+          actions={
+            activeHoldings.length > 0 ? (
+              <AdaptiveColumnToggle
+                showAllColumns={showAllCols}
+                onToggle={() => setShowAllCols((v) => !v)}
+              />
+            ) : undefined
+          }
         />
         {activeHoldings.length === 0 ? (
           <EmptyState
@@ -916,17 +925,17 @@ export function HoldingsPage() {
             <table className="w-full text-xs">
               <thead>
                 <tr className="wt-table-head">
-                  <th className="text-left px-3 py-2.5 font-medium whitespace-nowrap">Emiten</th>
-                  <th className="text-left px-2 py-2.5 font-medium whitespace-nowrap">Sektor</th>
-                  <th className="text-right px-2 py-2.5 font-medium whitespace-nowrap">Lot (Lbr)</th>
-                  <th className="text-right px-2 py-2.5 font-medium whitespace-nowrap">Avg Cost</th>
-                  <th className="text-right px-2 py-2.5 font-medium whitespace-nowrap">Pasar</th>
-                  <th className="text-right px-2 py-2.5 font-medium whitespace-nowrap">Modal Pokok</th>
-                  <th className="text-right px-2 py-2.5 font-medium whitespace-nowrap">Nilai Pasar</th>
-                  <th className="text-right px-2 py-2.5 font-medium whitespace-nowrap">Unrealized P/L</th>
-                  <th className="text-right px-2 py-2.5 font-medium whitespace-nowrap">Dividen / YoC</th>
-                  <th className="text-right px-2 py-2.5 font-medium whitespace-nowrap">Bobot</th>
-                  <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Alert Harga/P/L</th>
+                  <th className="text-left px-2.5 sm:px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap wt-sticky-col">Emiten</th>
+                  <th className={`text-left px-2 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>Sektor</th>
+                  <th className="text-right px-1.5 sm:px-2 py-2 sm:py-2.5 font-medium whitespace-nowrap">Lot</th>
+                  <th className={`text-right px-2 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>Avg Cost</th>
+                  <th className="text-right px-1.5 sm:px-2 py-2 sm:py-2.5 font-medium whitespace-nowrap">Pasar</th>
+                  <th className={`text-right px-2 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>Modal Pokok</th>
+                  <th className={`text-right px-2 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>Nilai Pasar</th>
+                  <th className="text-right px-2.5 sm:px-2 py-2 sm:py-2.5 font-medium whitespace-nowrap">Unrealized P/L</th>
+                  <th className={`text-right px-2 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>Dividen / YoC</th>
+                  <th className={`text-right px-2 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>Bobot</th>
+                  <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>Alert Harga/P/L</th>
                 </tr>
               </thead>
               <tbody>
@@ -941,34 +950,34 @@ export function HoldingsPage() {
                   const triggeredCount = symRules.filter((r) => r.lastTriggeredAt !== null).length;
                   return (
                     <tr key={h.symbol} className="wt-table-row">
-                      <td className="px-3 py-2.5">
+                      <td className="px-2.5 sm:px-3 py-2 sm:py-2.5 wt-sticky-col">
                         <Link
                           to={`/stocks/${h.symbol}`}
                           className="font-mono font-semibold text-[#2563EB] dark:text-[#3978E8] hover:underline"
                         >
                           {h.symbol}
                         </Link>
-                        <div className="text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[130px]">
+                        <div className="text-[10.5px] sm:text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[78px] sm:max-w-[130px]">
                           {h.assetName}
                         </div>
                       </td>
-                      <td className="px-2 py-2.5 text-[#475569] dark:text-[#8FA3BC]">
+                      <td className={`px-2 py-2 sm:py-2.5 text-[#475569] dark:text-[#8FA3BC] ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                         <span className="block truncate max-w-[105px]" title={h.sectorName}>
                           {h.sectorName}
                         </span>
                       </td>
-                      <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="px-1.5 sm:px-2 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                         <div>{h.lots.toLocaleString('id-ID')} lot</div>
                         <div className="text-[10px] text-[#475569] dark:text-[#8FA3BC]">
                           {h.units.toLocaleString('id-ID')} lbr
                         </div>
                       </td>
-                      <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{formatIDR(h.avgCost)}</td>
-                      <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{formatIDR(h.marketPrice)}</td>
-                      <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{formatIDR(h.costBasisTotal)}</td>
-                      <td className="px-2 py-2.5 text-right font-mono tabular-nums font-medium whitespace-nowrap">{formatIDR(h.marketValue)}</td>
+                      <td className={`px-2 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>{formatIDR(h.avgCost)}</td>
+                      <td className="px-1.5 sm:px-2 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{formatIDR(h.marketPrice)}</td>
+                      <td className={`px-2 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>{formatIDR(h.costBasisTotal)}</td>
+                      <td className={`px-2 py-2 sm:py-2.5 text-right font-mono tabular-nums font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>{formatIDR(h.marketValue)}</td>
                       <td
-                        className={`px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${
+                        className={`px-2.5 sm:px-2 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${
                           (h.unrealizedPnl ?? 0) >= 0
                             ? 'text-[#0D946C] dark:text-[#16A37B]'
                             : 'text-[#D63C49] dark:text-[#E15B64]'
@@ -977,16 +986,16 @@ export function HoldingsPage() {
                         <div>{formatIDR(h.unrealizedPnl, true)}</div>
                         <div className="text-[10px]">{formatPct(h.unrealizedPnlPct)}</div>
                       </td>
-                      <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className={`px-2 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                         <div>{formatIDR(h.dividendReceived)}</div>
                         <div className="text-[10px] text-[#475569] dark:text-[#8FA3BC]">
                           YoC: {h.yieldOnCostPct !== null ? `${h.yieldOnCostPct.toFixed(2)}%` : '—'}
                         </div>
                       </td>
-                      <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className={`px-2 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                         {formatPct(h.weightPct, 1, false)}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className={`px-3 py-2.5 text-right ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                         <button
                           type="button"
                           onClick={() => {
@@ -1126,7 +1135,7 @@ export function TransactionsPage() {
             onChange={(e) => setSearchSym(e.target.value)}
             placeholder="Cari kode saham atau catatan..."
             aria-label="Cari kode saham atau catatan transaksi"
-            className="wt-input w-64"
+            className="wt-input w-full sm:w-64"
           />
           <div className="ml-auto text-[#475569] dark:text-[#8FA3BC] font-mono tabular-nums">
             {txs.length} transaksi ditampilkan
@@ -1137,15 +1146,15 @@ export function TransactionsPage() {
           <table className="w-full text-xs">
             <thead>
               <tr className="wt-table-head">
-                <th className="text-left px-4 py-2.5 font-medium">Tanggal</th>
-                <th className="text-left px-3 py-2.5 font-medium">Tipe</th>
-                <th className="text-left px-3 py-2.5 font-medium">Emiten</th>
-                <th className="text-right px-3 py-2.5 font-medium">Unit (Lembar)</th>
-                <th className="text-right px-3 py-2.5 font-medium">Harga / Nominal</th>
-                <th className="text-right px-3 py-2.5 font-medium">Biaya & Pajak</th>
-                <th className="text-right px-3 py-2.5 font-medium">Nilai Total</th>
-                <th className="text-left px-3 py-2.5 font-medium">Catatan</th>
-                <th className="text-right px-4 py-2.5 font-medium">Aksi</th>
+                <th className="text-left px-3 sm:px-4 py-2.5 font-medium whitespace-nowrap wt-sticky-col">Tanggal</th>
+                <th className="text-left px-3 py-2.5 font-medium whitespace-nowrap">Tipe</th>
+                <th className="text-left px-3 py-2.5 font-medium whitespace-nowrap">Emiten</th>
+                <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Unit (Lembar)</th>
+                <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Harga / Nominal</th>
+                <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Biaya & Pajak</th>
+                <th className="text-right px-3 py-2.5 font-medium whitespace-nowrap">Nilai Total</th>
+                <th className="text-left px-3 py-2.5 font-medium whitespace-nowrap">Catatan</th>
+                <th className="text-right px-4 py-2.5 font-medium whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -1154,7 +1163,7 @@ export function TransactionsPage() {
                 const total = isCashOnly ? t.price : t.units * t.price;
                 return (
                   <tr key={t.id} className="wt-table-row">
-                    <td className="px-4 py-2.5 font-mono tabular-nums">{t.txDate.slice(0, 10)}</td>
+                    <td className="px-3 sm:px-4 py-2.5 font-mono tabular-nums whitespace-nowrap wt-sticky-col">{t.txDate.slice(0, 10)}</td>
                     <td className="px-3 py-2.5 font-mono font-semibold">
                       <span
                         className={

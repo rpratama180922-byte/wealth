@@ -13,6 +13,8 @@ import {
 } from '../../db/schema.ts';
 import { adminAuth } from '../../lib/firebase-admin.ts';
 import { getOrCreateUser } from '../../db/users.ts';
+import { WORKSPACE_ID_REGEX } from '../../lib/workspaceUsers.ts';
+import { provisionWorkspaceUser } from '../../middleware/auth.ts';
 import {
   reconcilePortfolioLedger,
   type CostBasisMethod,
@@ -495,6 +497,26 @@ export function registerNotificationSocketServer(httpServer: HttpServer) {
             await evaluateUserPortfolioAlerts(dbUser.id, { broadcast: true });
           } catch {
             sendJson(ws, { type: 'auth:error', message: 'Token autentikasi tidak valid.' });
+          }
+          return;
+        }
+
+        if (msg.type === 'auth:workspace' && typeof msg.userId === 'string') {
+          const workspaceId = msg.userId.trim();
+          if (!WORKSPACE_ID_REGEX.test(workspaceId)) {
+            sendJson(ws, { type: 'auth:error', message: 'ID pengguna workspace tidak valid.' });
+            return;
+          }
+          try {
+            const displayName = typeof msg.displayName === 'string' ? msg.displayName : undefined;
+            const dbUser = await provisionWorkspaceUser(workspaceId, displayName);
+            client.userId = dbUser.id;
+            client.previewRules = [];
+            client.previewHoldingsByPortfolio = {};
+            sendJson(ws, { type: 'auth:ok', userId: dbUser.id });
+            await evaluateUserPortfolioAlerts(dbUser.id, { broadcast: true });
+          } catch {
+            sendJson(ws, { type: 'auth:error', message: 'Gagal menghubungkan workspace pengguna.' });
           }
           return;
         }

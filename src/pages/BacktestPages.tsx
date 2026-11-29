@@ -11,6 +11,7 @@ import {
   TableSkeleton,
   EmptyState,
 } from '../components/ui/TerminalPrimitives.tsx';
+import { NominalInput } from '../components/ui/NominalInput.tsx';
 import { formatIDR, formatPct } from '../lib/finance.ts';
 
 export interface BacktestPayloadResult {
@@ -259,13 +260,11 @@ export function BacktestBuilderPage() {
                 <label htmlFor="bt-cap" className="block text-[11px] font-medium text-[#475569] dark:text-[#8FA3BC] mb-1">
                   Modal Awal (IDR)
                 </label>
-                <input
+                <NominalInput
                   id="bt-cap"
-                  type="number"
-                  min="1000000"
-                  step="1000000"
+                  min={1_000_000}
                   value={initialCapital}
-                  onChange={(e) => setInitialCapital(Number(e.target.value))}
+                  onValueChange={(num) => setInitialCapital(num ?? 0)}
                   className="wt-input w-full font-mono"
                 />
               </div>
@@ -273,13 +272,11 @@ export function BacktestBuilderPage() {
                 <label htmlFor="bt-dca" className="block text-[11px] font-medium text-[#475569] dark:text-[#8FA3BC] mb-1">
                   Setoran Bulanan (DCA)
                 </label>
-                <input
+                <NominalInput
                   id="bt-dca"
-                  type="number"
-                  min="0"
-                  step="500000"
+                  min={0}
                   value={monthlyContribution}
-                  onChange={(e) => setMonthlyContribution(Number(e.target.value))}
+                  onValueChange={(num) => setMonthlyContribution(num ?? 0)}
                   className="wt-input w-full font-mono"
                 />
               </div>
@@ -425,13 +422,11 @@ export function BacktestBuilderPage() {
         </Panel>
 
         <Panel>
-          <SectionHeader title="Riwayat Backtest Tersimpan" meta={[isAuthenticated ? 'Cloud SQL' : 'Sesi Pratinjau']} />
+          <SectionHeader title="Riwayat Backtest Tersimpan" meta={['Cloud SQL']} />
           <div className="text-xs">
             {history.length === 0 ? (
               <div className="p-4 text-[#475569] dark:text-[#8FA3BC] leading-relaxed">
-                {isAuthenticated
-                  ? 'Belum ada riwayat backtest tersimpan di akun Anda.'
-                  : 'Masuk dengan Google untuk menyimpan riwayat backtest secara permanen ke PostgreSQL. Anda tetap dapat menjalankan simulasi langsung sekarang.'}
+                Belum ada riwayat backtest tersimpan untuk user aktif ini. Jalankan simulasi untuk menyimpannya ke PostgreSQL.
               </div>
             ) : (
               <div className="divide-y divide-[#E2E8F0] dark:divide-[#1F2F46]">

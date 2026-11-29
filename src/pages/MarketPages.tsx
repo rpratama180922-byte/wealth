@@ -18,6 +18,7 @@ import {
   PageHeader,
   MetricStrip,
   SegmentedControl,
+  AdaptiveColumnToggle,
   LightweightPriceChart,
   EChartBox,
   TableSkeleton,
@@ -208,6 +209,7 @@ export function StocksListPage() {
   const [indexFilter, setIndexFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState<'symbol' | 'marketCap' | 'changePct' | 'per' | 'roePct' | 'dividendYieldPct'>('marketCap');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [showAllCols, setShowAllCols] = useState(false);
 
   const sectorsList = useMemo(
     () => Array.from(new Set(stocks.map((s) => s.sectorName))).sort(),
@@ -262,20 +264,20 @@ export function StocksListPage() {
       />
 
       <Panel>
-        <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-[#1F2F46] flex flex-wrap items-center gap-3 text-xs">
+        <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-[#E2E8F0] dark:border-[#1F2F46] flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari kode atau nama emiten..."
             aria-label="Cari kode atau nama emiten"
-            className="wt-input w-56"
+            className="wt-input w-full sm:w-56"
           />
           <select
             value={sectorFilter}
             onChange={(e) => setSectorFilter(e.target.value)}
             aria-label="Filter Sektor IDX-IC"
-            className="wt-select"
+            className="wt-select flex-1 sm:flex-none min-w-0"
           >
             <option value="ALL">Semua Sektor IDX-IC</option>
             {sectorsList.map((sec) => (
@@ -286,7 +288,7 @@ export function StocksListPage() {
             value={indexFilter}
             onChange={(e) => setIndexFilter(e.target.value)}
             aria-label="Filter Indeks BEI"
-            className="wt-select"
+            className="wt-select flex-1 sm:flex-none min-w-0"
           >
             <option value="ALL">Semua Indeks</option>
             <option value="LQ45">LQ45</option>
@@ -294,9 +296,15 @@ export function StocksListPage() {
             <option value="IDX80">IDX80</option>
             <option value="ISSI">ISSI (Syariah)</option>
           </select>
-          <span className="ml-auto font-mono tabular-nums text-[#475569] dark:text-[#8FA3BC]">
-            {filtered.length} emiten
-          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <AdaptiveColumnToggle
+              showAllColumns={showAllCols}
+              onToggle={() => setShowAllCols((v) => !v)}
+            />
+            <span className="font-mono tabular-nums text-[#475569] dark:text-[#8FA3BC]">
+              {filtered.length} emiten
+            </span>
+          </div>
         </div>
 
         {marketLoading ? (
@@ -306,7 +314,7 @@ export function StocksListPage() {
             <table className="w-full text-xs">
               <thead>
                 <tr className="wt-table-head">
-                  <th className="text-left px-4 py-2.5 font-medium">
+                  <th className="text-left px-3 sm:px-4 py-2 sm:py-2.5 font-medium wt-sticky-col">
                     <button
                       type="button"
                       onClick={() => toggleSort('symbol')}
@@ -316,9 +324,11 @@ export function StocksListPage() {
                       <SortArrow active={sortBy === 'symbol'} dir={sortDir} />
                     </button>
                   </th>
-                  <th className="text-left px-3 py-2.5 font-medium">Sektor</th>
-                  <th className="text-right px-3 py-2.5 font-medium">Harga (IDR)</th>
-                  <th className="text-right px-3 py-2.5 font-medium">
+                  <th className={`text-left px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
+                    Sektor
+                  </th>
+                  <th className="text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap">Harga (IDR)</th>
+                  <th className="text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => toggleSort('changePct')}
@@ -328,7 +338,7 @@ export function StocksListPage() {
                       <SortArrow active={sortBy === 'changePct'} dir={sortDir} />
                     </button>
                   </th>
-                  <th className="text-right px-3 py-2.5 font-medium">
+                  <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                     <button
                       type="button"
                       onClick={() => toggleSort('marketCap')}
@@ -338,7 +348,7 @@ export function StocksListPage() {
                       <SortArrow active={sortBy === 'marketCap'} dir={sortDir} />
                     </button>
                   </th>
-                  <th className="text-right px-3 py-2.5 font-medium">
+                  <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                     <button
                       type="button"
                       onClick={() => toggleSort('per')}
@@ -348,8 +358,10 @@ export function StocksListPage() {
                       <SortArrow active={sortBy === 'per'} dir={sortDir} />
                     </button>
                   </th>
-                  <th className="text-right px-3 py-2.5 font-medium">PBV</th>
-                  <th className="text-right px-3 py-2.5 font-medium">
+                  <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
+                    PBV
+                  </th>
+                  <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                     <button
                       type="button"
                       onClick={() => toggleSort('roePct')}
@@ -359,7 +371,7 @@ export function StocksListPage() {
                       <SortArrow active={sortBy === 'roePct'} dir={sortDir} />
                     </button>
                   </th>
-                  <th className="text-right px-4 py-2.5 font-medium">
+                  <th className={`text-right px-4 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                     <button
                       type="button"
                       onClick={() => toggleSort('dividendYieldPct')}
@@ -374,22 +386,22 @@ export function StocksListPage() {
               <tbody>
                 {filtered.map((s) => (
                   <tr key={s.symbol} className="wt-table-row">
-                    <td className="px-4 py-2.5">
+                    <td className="px-3 sm:px-4 py-2 sm:py-2.5 wt-sticky-col">
                       <Link
                         to={`/stocks/${s.symbol}`}
                         className="font-mono font-semibold text-[#2563EB] dark:text-[#3978E8] hover:underline"
                       >
                         {s.symbol}
                       </Link>
-                      <div className="text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[200px]">{s.name}</div>
+                      <div className="text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[125px] sm:max-w-[200px]">{s.name}</div>
                     </td>
-                    <td className="px-3 py-2.5 text-[#475569] dark:text-[#8FA3BC]">
+                    <td className={`px-3 py-2 sm:py-2.5 text-[#475569] dark:text-[#8FA3BC] whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                       <div>{s.sectorName}</div>
                       <div className="text-[10px] font-mono">{s.indicesMembership.slice(0, 3).join(' · ')}</div>
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums font-medium">{formatIDR(s.close)}</td>
+                    <td className="px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums font-medium whitespace-nowrap">{formatIDR(s.close)}</td>
                     <td
-                      className={`px-3 py-2.5 text-right font-mono tabular-nums ${
+                      className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${
                         s.changePct >= 0
                           ? 'text-[#0D946C] dark:text-[#16A37B]'
                           : 'text-[#D63C49] dark:text-[#E15B64]'
@@ -397,17 +409,17 @@ export function StocksListPage() {
                     >
                       {formatPct(s.changePct)}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatCompactIDR(s.marketCap)}</td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                    <td className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>{formatCompactIDR(s.marketCap)}</td>
+                    <td className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                       {s.ratios?.per ? `${s.ratios.per.toFixed(1)}x` : '—'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                    <td className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                       {s.ratios?.pbv ? `${s.ratios.pbv.toFixed(2)}x` : '—'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                    <td className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                       {s.ratios?.roePct !== null && s.ratios?.roePct !== undefined ? `${s.ratios.roePct.toFixed(1)}%` : '—'}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#0D946C] dark:text-[#16A37B]">
+                    <td className={`px-4 py-2 sm:py-2.5 text-right font-mono tabular-nums text-[#0D946C] dark:text-[#16A37B] whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                       {s.ratios?.dividendYieldPct ? `${s.ratios.dividendYieldPct.toFixed(2)}%` : '—'}
                     </td>
                   </tr>
@@ -722,6 +734,7 @@ export function StockDetailPage() {
                 bars={detail.prices}
                 chartType="candlestick"
                 height={360}
+                mobileHeight={255}
                 overlays={{ sma20, sma50 }}
                 testId="stock-detail-chart"
               />
@@ -810,21 +823,21 @@ export function StockDetailPage() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="wt-table-head">
-                    <th className="text-left px-4 py-2.5 font-medium">Akun Laporan Keuangan</th>
+                    <th className="text-left px-3 sm:px-4 py-2.5 font-medium wt-sticky-col">Akun Laporan Keuangan</th>
                     {years.map((yr) => (
-                      <th key={yr} className="text-right px-4 py-2.5 font-medium font-mono">FY{yr}</th>
+                      <th key={yr} className="text-right px-3 sm:px-4 py-2.5 font-medium font-mono whitespace-nowrap">FY{yr}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {lineCodes.map((lc) => (
                     <tr key={lc.code} className="wt-table-row">
-                      <td className="px-4 py-2.5 font-medium">{lc.name}</td>
+                      <td className="px-3 sm:px-4 py-2.5 font-medium wt-sticky-col max-w-[155px] sm:max-w-none truncate">{lc.name}</td>
                       {years.map((yr) => {
                         const stmt = activeStmts.find((s) => s.fiscalYear === yr);
                         const val = stmt?.items.find((it) => it.lineCode === lc.code)?.amount ?? null;
                         return (
-                          <td key={yr} className="px-4 py-2.5 text-right font-mono tabular-nums">
+                          <td key={yr} className="px-3 sm:px-4 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                             {formatCompactIDR(val)}
                           </td>
                         );

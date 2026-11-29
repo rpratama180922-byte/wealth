@@ -13,6 +13,7 @@ import {
   EChartBox,
   EmptyState,
 } from '../ui/TerminalPrimitives.tsx';
+import { NominalInput } from '../ui/NominalInput.tsx';
 import { InstitutionalResearchCard } from './InstitutionalResearchCard.tsx';
 import { formatIDR, formatCompactIDR, formatPct, type RiskMetricsResult } from '../../lib/finance.ts';
 import type { AlignedPortfolioAnalysis, DashboardPeriodKey } from '../../lib/analytics.ts';
@@ -531,14 +532,12 @@ export function LiquidityResiliencePanel({
               <label htmlFor="liq-need" className="text-[11px] text-[#475569] dark:text-[#8FA3BC]">
                 Kebutuhan Kas/Bln:
               </label>
-              <input
+              <NominalInput
                 id="liq-need"
-                type="number"
-                step="1000000"
-                min="0"
+                min={0}
                 value={monthlyCashNeed}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
+                onValueChange={(num) => {
+                  const v = num ?? 0;
                   setMonthlyCashNeed(v);
                   try {
                     localStorage.setItem('wt_liq_monthly_need', String(v));
@@ -546,21 +545,19 @@ export function LiquidityResiliencePanel({
                     // ignore
                   }
                 }}
-                className="wt-input !h-7 w-28 font-mono text-right"
+                className="wt-input !h-7 w-32 font-mono text-right"
               />
             </div>
             <div className="flex items-center gap-1.5">
               <label htmlFor="liq-obl" className="text-[11px] text-[#475569] dark:text-[#8FA3BC]">
                 Kewajiban Jangka Pendek:
               </label>
-              <input
+              <NominalInput
                 id="liq-obl"
-                type="number"
-                step="1000000"
-                min="0"
+                min={0}
                 value={shortTermObligations}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
+                onValueChange={(num) => {
+                  const v = num ?? 0;
                   setShortTermObligations(v);
                   try {
                     localStorage.setItem('wt_liq_obligations', String(v));
@@ -568,7 +565,7 @@ export function LiquidityResiliencePanel({
                     // ignore
                   }
                 }}
-                className="wt-input !h-7 w-28 font-mono text-right"
+                className="wt-input !h-7 w-32 font-mono text-right"
               />
             </div>
           </div>
@@ -720,13 +717,11 @@ export function FinancialIndependencePanel({ portfolio }: { portfolio: Portfolio
               <label htmlFor="fi-exp" className="block text-[11px] text-[#475569] dark:text-[#8FA3BC] mb-1">
                 Pengeluaran / Bln (IDR)
               </label>
-              <input
+              <NominalInput
                 id="fi-exp"
-                type="number"
-                step="1000000"
-                min="0"
+                min={0}
                 value={monthlyExp}
-                onChange={(e) => setMonthlyExp(Number(e.target.value))}
+                onValueChange={(num) => setMonthlyExp(num ?? 0)}
                 className="wt-input w-full font-mono"
               />
             </div>
@@ -734,13 +729,11 @@ export function FinancialIndependencePanel({ portfolio }: { portfolio: Portfolio
               <label htmlFor="fi-sav" className="block text-[11px] text-[#475569] dark:text-[#8FA3BC] mb-1">
                 Tabungan Investasi / Bln
               </label>
-              <input
+              <NominalInput
                 id="fi-sav"
-                type="number"
-                step="500000"
-                min="0"
+                min={0}
                 value={monthlySav}
-                onChange={(e) => setMonthlySav(Number(e.target.value))}
+                onValueChange={(num) => setMonthlySav(num ?? 0)}
                 className="wt-input w-full font-mono"
               />
             </div>

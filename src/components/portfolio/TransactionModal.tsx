@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, AlertCircle } from 'lucide-react';
 import { useTerminal } from '../../context/TerminalContext.tsx';
 import { formatIDR, type TxType } from '../../lib/finance.ts';
+import { NominalInput } from '../ui/NominalInput.tsx';
 
 const TX_TYPE_OPTIONS: Array<{ value: TxType; label: string }> = [
   { value: 'BUY', label: 'BUY — Beli Saham' },
@@ -140,13 +141,13 @@ export function TransactionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0A111D]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#0A111D]/65 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4 wt-safe-bottom"
       role="dialog"
       aria-modal="true"
       aria-labelledby="tx-modal-title"
     >
-      <div className="w-full max-w-xl bg-white dark:bg-[#111C2D] border border-[#E2E8F0] dark:border-[#1F2F46] rounded-lg shadow-xl overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#E2E8F0] dark:border-[#1F2F46]">
+      <div className="w-full max-w-xl max-h-[calc(100dvh-1.5rem)] flex flex-col bg-white dark:bg-[#111C2D] border border-[#E2E8F0] dark:border-[#1F2F46] rounded-lg shadow-xl overflow-hidden">
+        <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-[#E2E8F0] dark:border-[#1F2F46]">
           <h2 id="tx-modal-title" className="font-heading text-sm font-semibold text-[#0F172A] dark:text-[#E8EEF5]">
             Catat Transaksi Portofolio (BEI / IDR)
           </h2>
@@ -154,13 +155,13 @@ export function TransactionModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup modal transaksi"
-            className="w-8 h-8 flex items-center justify-center rounded-md text-[#475569] dark:text-[#8FA3BC] hover:bg-[#F8FAFC] dark:hover:bg-[#17253B] hover:text-[#0F172A] dark:hover:text-[#E8EEF5] transition-colors"
+            className="w-9 h-9 flex items-center justify-center rounded-md text-[#475569] dark:text-[#8FA3BC] hover:bg-[#F8FAFC] dark:hover:bg-[#17253B] hover:text-[#0F172A] dark:hover:text-[#E8EEF5] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 space-y-3 text-xs">
+        <form onSubmit={handleSubmit} className="p-3 sm:p-4 space-y-3 text-xs overflow-y-auto flex-1">
           {errorMsg && (
             <div className="flex items-start gap-2 p-2.5 rounded-md border border-[#D63C49]/50 dark:border-[#E15B64]/50 bg-[#E15B64]/10 text-[#D63C49] dark:text-[#E15B64]">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -215,7 +216,21 @@ export function TransactionModal({
               <select
                 id="tx-type"
                 value={txType}
-                onChange={(e) => setTxType(e.target.value as TxType)}
+                onChange={(e) => {
+                  const nextType = e.target.value as TxType;
+                  setTxType(nextType);
+                  const nextIsEquity = ['BUY', 'SELL', 'RIGHTS_ISSUE', 'TRANSFER_IN', 'TRANSFER_OUT'].includes(nextType);
+                  const nextIsCash = ['DEPOSIT', 'WITHDRAWAL', 'INTEREST', 'FEE', 'TAX'].includes(nextType);
+                  if (nextIsCash) {
+                    setPrice('');
+                    setFeeAmount('0');
+                    setTaxAmount('0');
+                  } else if (nextIsEquity) {
+                    setPrice(selectedStock ? String(selectedStock.close) : '');
+                  } else {
+                    setPrice('');
+                  }
+                }}
                 className="wt-select w-full !h-9"
               >
                 {TX_TYPE_OPTIONS.map((opt) => (
@@ -289,15 +304,13 @@ export function TransactionModal({
               <label htmlFor="tx-cash-amount" className="block font-medium mb-1">
                 Nominal Dana (IDR)
               </label>
-              <input
+              <NominalInput
                 id="tx-cash-amount"
-                type="number"
-                min="1"
-                step="1"
+                min={1}
                 required
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="10000000"
+                onValueChange={(_, raw) => setPrice(raw)}
+                placeholder="10.000.000"
                 className="wt-input w-full !h-9 font-mono"
               />
             </div>
@@ -316,14 +329,14 @@ export function TransactionModal({
                     Ubah ke {inputMode === 'LOTS' ? 'Lembar' : 'Lot'}
                   </button>
                 </div>
-                <input
+                <NominalInput
                   id="tx-qty"
-                  type="number"
-                  min="0.01"
-                  step="any"
+                  allowDecimal
+                  min={0.01}
                   required
                   value={qtyInput}
-                  onChange={(e) => setQtyInput(e.target.value)}
+                  onValueChange={(_, raw) => setQtyInput(raw)}
+                  placeholder="10"
                   className="wt-input w-full !h-9 font-mono"
                 />
                 <div className="text-[10px] text-[#475569] dark:text-[#8FA3BC] mt-0.5 font-mono">
@@ -335,14 +348,14 @@ export function TransactionModal({
                 <label htmlFor="tx-price" className="block font-medium mb-1">
                   {txType === 'DIVIDEND' ? 'Dividen per Saham (DPS / IDR)' : 'Harga Eksekusi per Saham (IDR)'}
                 </label>
-                <input
+                <NominalInput
                   id="tx-price"
-                  type="number"
-                  min="0"
-                  step="any"
+                  allowDecimal={txType === 'DIVIDEND'}
+                  min={0}
                   required
                   value={price}
-                  onChange={(e) => setPrice(e.target.value)}
+                  onValueChange={(_, raw) => setPrice(raw)}
+                  placeholder={txType === 'DIVIDEND' ? '250' : '9.350'}
                   className="wt-input w-full !h-9 font-mono"
                 />
               </div>
@@ -354,13 +367,12 @@ export function TransactionModal({
               <label htmlFor="tx-fee" className="block font-medium mb-1">
                 Biaya Broker / Komisi (IDR)
               </label>
-              <input
+              <NominalInput
                 id="tx-fee"
-                type="number"
-                min="0"
-                step="any"
+                allowDecimal={false}
+                min={0}
                 value={feeAmount}
-                onChange={(e) => setFeeAmount(e.target.value)}
+                onValueChange={(_, raw) => setFeeAmount(raw || '0')}
                 className="wt-input w-full !h-9 font-mono"
               />
             </div>
@@ -368,13 +380,12 @@ export function TransactionModal({
               <label htmlFor="tx-tax" className="block font-medium mb-1">
                 Pajak Final / PPh (IDR)
               </label>
-              <input
+              <NominalInput
                 id="tx-tax"
-                type="number"
-                min="0"
-                step="any"
+                allowDecimal={false}
+                min={0}
                 value={taxAmount}
-                onChange={(e) => setTaxAmount(e.target.value)}
+                onValueChange={(_, raw) => setTaxAmount(raw || '0')}
                 className="wt-input w-full !h-9 font-mono"
               />
             </div>

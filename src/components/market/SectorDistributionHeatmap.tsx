@@ -60,7 +60,7 @@ export function SectorDistributionHeatmap({
     if (!el) return;
 
     const update = () => {
-      const w = Math.max(300, Math.floor(el.clientWidth));
+      const w = Math.max(240, Math.floor(el.clientWidth));
       setContainerWidth((prev) => (prev === w ? prev : w));
     };
 
@@ -103,7 +103,7 @@ export function SectorDistributionHeatmap({
   }, [matrix.buckets, matrix.sectors, innerWidth, innerHeight]);
 
   // Layout for D3 Sector Treemap SVG (dampened power scaling keeps all 11 sectors readable)
-  const treemapHeight = containerWidth < 640 ? 400 : 390;
+  const treemapHeight = containerWidth < 640 ? 330 : 390;
   const treemapWidth = containerWidth;
   const treemapNodes = useMemo(() => {
     if (matrix.sectors.length === 0) return [];

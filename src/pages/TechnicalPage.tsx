@@ -12,6 +12,7 @@ import {
   TableSkeleton,
   type LWBar,
 } from '../components/ui/TerminalPrimitives.tsx';
+import { NominalInput } from '../components/ui/NominalInput.tsx';
 import {
   computeSMA,
   computeEMA,
@@ -234,7 +235,7 @@ export function TechnicalPage() {
       />
 
       {/* Overlay Controls */}
-      <Panel className="px-4 py-3 flex flex-wrap items-center gap-4 text-xs">
+      <Panel className="px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
         <label className="flex items-center gap-1.5 cursor-pointer">
           <input type="checkbox" checked={showSma20} onChange={(e) => setShowSma20(e.target.checked)} />
           <span className="text-[#0891B2] dark:text-[#25B7C8] font-mono">SMA 20</span>
@@ -256,27 +257,25 @@ export function TechnicalPage() {
           <span>Fibonacci Retracement (120H)</span>
         </label>
 
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <input
-            type="number"
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
+          <NominalInput
             value={supportInput}
-            onChange={(e) => setSupportInput(e.target.value)}
-            placeholder="Garis Support (Rp)"
+            onValueChange={(_, raw) => setSupportInput(raw)}
+            placeholder="Support (Rp)"
             aria-label="Garis Support"
-            className="wt-input !h-7 w-32 font-mono"
+            className="wt-input !h-7 flex-1 min-w-0 sm:flex-none sm:w-32 font-mono"
           />
-          <input
-            type="number"
+          <NominalInput
             value={resistanceInput}
-            onChange={(e) => setResistanceInput(e.target.value)}
-            placeholder="Garis Resistance (Rp)"
+            onValueChange={(_, raw) => setResistanceInput(raw)}
+            placeholder="Resistance (Rp)"
             aria-label="Garis Resistance"
-            className="wt-input !h-7 w-36 font-mono"
+            className="wt-input !h-7 flex-1 min-w-0 sm:flex-none sm:w-36 font-mono"
           />
           <button
             type="button"
             onClick={() => notify('success', `Konfigurasi teknikal ${symbol} (${timeframe}) disimpan untuk sesi ini.`)}
-            className="wt-btn-primary !h-7 !px-3"
+            className="wt-btn-primary !h-7 !px-3 shrink-0"
           >
             Simpan Setup
           </button>
@@ -294,14 +293,15 @@ export function TechnicalPage() {
             `ATR14: ${atr14[lastIdx] ? formatIDR(atr14[lastIdx]) : '—'}`,
           ]}
         />
-        <div className="p-3">
+        <div className="p-2.5 sm:p-3">
           {loading ? (
             <TableSkeleton rows={6} cols={4} />
           ) : (
             <LightweightPriceChart
               bars={bars as LWBar[]}
               chartType={chartType}
-              height={400}
+              height={390}
+              mobileHeight={255}
               overlays={overlays}
               horizontalLines={horizontalLines}
               testId="technical-main-chart"
@@ -329,8 +329,8 @@ export function TechnicalPage() {
             />
           }
         />
-        <div className="p-3">
-          <EChartBox option={subOption} height={210} testId="technical-oscillator-chart" />
+        <div className="p-2.5 sm:p-3">
+          <EChartBox option={subOption} height={210} mobileHeight={185} testId="technical-oscillator-chart" />
         </div>
       </Panel>
     </div>

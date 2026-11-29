@@ -20,6 +20,7 @@ import {
   EmptyState,
   TableSkeleton,
 } from '../components/ui/TerminalPrimitives.tsx';
+import { NominalInput } from '../components/ui/NominalInput.tsx';
 import { formatIDR, formatPct, calculateRiskMetrics, type CostBasisMethod } from '../lib/finance.ts';
 import { exportToCSV, exportPortfolioExcel, exportPortfolioPDF } from '../lib/exporters.ts';
 import { analyzePortfolioCashFlowAndLiquidity, REGULATORY_DISCLOSURES } from '../lib/wealthIntelligence.ts';
@@ -81,13 +82,12 @@ export function WatchlistsPage() {
                 <option key={s.symbol} value={s.symbol}>{s.symbol}</option>
               ))}
             </select>
-            <input
-              type="number"
+            <NominalInput
               value={targetBuy}
-              onChange={(e) => setTargetBuy(e.target.value)}
+              onValueChange={(_, raw) => setTargetBuy(raw)}
               placeholder="Target Beli (IDR)"
               aria-label="Target harga beli"
-              className="wt-input w-36 font-mono"
+              className="wt-input w-full sm:w-36 font-mono"
             />
             <input
               type="text"
@@ -95,7 +95,7 @@ export function WatchlistsPage() {
               onChange={(e) => setNote(e.target.value)}
               placeholder="Catatan singkat..."
               aria-label="Catatan watchlist"
-              className="wt-input flex-1 min-w-[140px]"
+              className="wt-input w-full sm:w-auto sm:flex-1 sm:min-w-[140px]"
             />
             <button type="submit" className="wt-btn-primary">
               <Plus className="w-3.5 h-3.5" />
@@ -107,12 +107,12 @@ export function WatchlistsPage() {
             <table className="w-full text-xs">
               <thead>
                 <tr className="wt-table-head">
-                  <th className="text-left px-4 py-2 font-medium">Emiten</th>
-                  <th className="text-right px-3 py-2 font-medium">Harga Pasar</th>
-                  <th className="text-right px-3 py-2 font-medium">1D %</th>
-                  <th className="text-right px-3 py-2 font-medium">Target Beli</th>
-                  <th className="text-left px-3 py-2 font-medium">Catatan</th>
-                  <th className="text-right px-4 py-2 font-medium">Aksi</th>
+                  <th className="text-left px-3 sm:px-4 py-2 font-medium wt-sticky-col">Emiten</th>
+                  <th className="text-right px-3 py-2 font-medium whitespace-nowrap">Harga Pasar</th>
+                  <th className="text-right px-3 py-2 font-medium whitespace-nowrap">1D %</th>
+                  <th className="text-right px-3 py-2 font-medium whitespace-nowrap">Target Beli</th>
+                  <th className="text-left px-3 py-2 font-medium whitespace-nowrap">Catatan</th>
+                  <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -121,14 +121,14 @@ export function WatchlistsPage() {
                   const nearBuy = item.targetBuyPrice && st && st.close <= item.targetBuyPrice;
                   return (
                     <tr key={item.id} className="wt-table-row">
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 sm:px-4 py-2.5 wt-sticky-col">
                         <Link
                           to={`/stocks/${item.symbol}`}
                           className="font-mono font-semibold text-[#2563EB] dark:text-[#3978E8] hover:underline"
                         >
                           {item.symbol}
                         </Link>
-                        <div className="text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[150px]">{item.name}</div>
+                        <div className="text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[100px] sm:max-w-[150px]">{item.name}</div>
                       </td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatIDR(st?.close)}</td>
                       <td
@@ -193,11 +193,11 @@ export function WatchlistsPage() {
               </select>
             </div>
             <div className="flex gap-2">
-              <input
-                type="number"
+              <NominalInput
+                allowDecimal={!condType.startsWith('PRICE')}
                 value={threshold}
-                onChange={(e) => setThreshold(e.target.value)}
-                placeholder="Nilai ambang"
+                onValueChange={(_, raw) => setThreshold(raw)}
+                placeholder={condType.startsWith('PRICE') ? 'mis. 8.800' : 'mis. 30'}
                 aria-label="Ambang batas alert"
                 className="wt-input flex-1 font-mono"
               />
@@ -352,7 +352,7 @@ export function JournalPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari tesis atau catatan..."
             aria-label="Cari jurnal investasi"
-            className="wt-input w-64"
+            className="wt-input w-full sm:w-64"
           />
         }
       />
@@ -360,8 +360,8 @@ export function JournalPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Panel>
           <SectionHeader title="Tesis Investasi Terstruktur" meta={[`${filteredTheses.length} Tesis`]} />
-          <form onSubmit={handleAddThesis} className="p-4 border-b border-[#E2E8F0] dark:border-[#1F2F46] space-y-2.5 text-xs">
-            <div className="grid grid-cols-3 gap-2">
+          <form onSubmit={handleAddThesis} className="p-3 sm:p-4 border-b border-[#E2E8F0] dark:border-[#1F2F46] space-y-2.5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select value={tSym} onChange={(e) => setTSym(e.target.value)} aria-label="Emiten tesis" className="wt-select w-full">
                 {stocks.map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol}</option>)}
               </select>
@@ -370,12 +370,18 @@ export function JournalPage() {
                 <option value="MEDIUM">Keyakinan: MEDIUM</option>
                 <option value="LOW">Keyakinan: LOW</option>
               </select>
-              <input type="number" value={tTarget} onChange={(e) => setTTarget(e.target.value)} placeholder="Target Harga" aria-label="Target harga tesis" className="wt-input w-full font-mono" />
+              <NominalInput
+                value={tTarget}
+                onValueChange={(_, raw) => setTTarget(raw)}
+                placeholder="Target Harga (IDR)"
+                aria-label="Target harga tesis"
+                className="wt-input w-full font-mono"
+              />
             </div>
             <input required value={tTitle} onChange={(e) => setTTitle(e.target.value)} placeholder="Judul Tesis..." className="wt-input w-full" />
             <textarea required rows={2} value={tEntry} onChange={(e) => setTEntry(e.target.value)} placeholder="Alasan fundamental / katalis entry..." className="wt-input !h-auto w-full py-2" />
             <div className="flex flex-wrap gap-2">
-              <input value={tRisk} onChange={(e) => setTRisk(e.target.value)} placeholder="Faktor risiko utama..." className="wt-input flex-1 min-w-[160px]" />
+              <input value={tRisk} onChange={(e) => setTRisk(e.target.value)} placeholder="Faktor risiko utama..." className="wt-input w-full sm:w-auto sm:flex-1 sm:min-w-[160px]" />
               <input value={tHorizon} onChange={(e) => setTHorizon(e.target.value)} placeholder="Horizon" className="wt-input w-28" />
               <button type="submit" className="wt-btn-primary">Simpan Tesis</button>
             </div>
@@ -466,10 +472,9 @@ export function JournalPage() {
                           <option value="MEDIUM">MEDIUM</option>
                           <option value="LOW">LOW</option>
                         </select>
-                        <input
-                          type="number"
+                        <NominalInput
                           value={revTarget}
-                          onChange={(e) => setRevTarget(e.target.value)}
+                          onValueChange={(_, raw) => setRevTarget(raw)}
                           placeholder="Target Baru (IDR)"
                           aria-label="Revisi target harga"
                           className="wt-input w-full font-mono"
@@ -955,10 +960,6 @@ export function SettingsPage() {
   };
 
   const handleBackupDownload = async () => {
-    if (!isAuthenticated) {
-      notify('info', 'Masuk dengan Google terlebih dahulu untuk mengunduh cadangan penuh dari Cloud SQL PostgreSQL.');
-      return;
-    }
     const data = await apiFetch('/api/backup/export');
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1091,7 +1092,7 @@ export function SettingsPage() {
               <strong className="text-[#0F172A] dark:text-[#E8EEF5]">1. Rekonsiliasi Portofolio:</strong> Seluruh posisi kepemilikan, modal pokok (AVG_COST &amp; FIFO), saldo kas RDN, dan Realized P/L dihitung ulang secara deterministik dari ledger transaksi dengan validasi anti-oversell dan aturan 1 lot = 100 lembar BEI.
             </div>
             <div>
-              <strong className="text-[#0F172A] dark:text-[#E8EEF5]">2. Arsitektur Cloud SQL &amp; Keamanan:</strong> Data tersimpan di PostgreSQL (Cloud SQL asia-southeast1) melalui Drizzle ORM dengan tipe kolom moneter NUMERIC, isolasi pengguna via Firebase Auth ID Token, serta tanpa kunci rahasia di sisi klien.
+              <strong className="text-[#0F172A] dark:text-[#E8EEF5]">2. Arsitektur Cloud SQL &amp; Keamanan:</strong> Data tersimpan di PostgreSQL (Cloud SQL asia-southeast1) melalui Drizzle ORM dengan tipe kolom moneter NUMERIC, isolasi workspace terpisah per profil user, serta tanpa kunci rahasia di sisi klien.
             </div>
             <div>
               <strong className="text-[#0F172A] dark:text-[#E8EEF5]">3. Metodologi Risiko &amp; Kuantitatif:</strong> Sharpe &amp; Sortino menggunakan acuan suku bunga bebas risiko (default 6.0% BI Rate), VaR/CVaR berbasis distribusi historis, dan backtesting Python bebas look-ahead bias dengan simulasi biaya transaksi BEI serta bootstrap Monte Carlo.

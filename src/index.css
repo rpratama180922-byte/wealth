@@ -42,6 +42,13 @@
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--wt-bg);
     color: var(--wt-text);
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    min-height: 100vh;
+    min-height: 100dvh;
   }
 
   h1, h2, h3, h4, .font-heading {
@@ -62,6 +69,37 @@
   a[href],
   select {
     cursor: pointer;
+    touch-action: manipulation;
+  }
+}
+
+@layer utilities {
+  .wt-dvh-shell {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .wt-safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .wt-safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .wt-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .wt-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wt-sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 10;
   }
 }
 

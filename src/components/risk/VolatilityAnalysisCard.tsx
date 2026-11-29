@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import { useTerminal } from '../../context/TerminalContext.tsx';
 import { Panel, SectionHeader, EmptyState, SegmentedControl } from '../ui/TerminalPrimitives.tsx';
+import { useIsMobileViewport } from '../../lib/responsiveTerminal.ts';
 import {
   buildHoldingsVolatilitySummaries,
   computeRollingVolatilityAnalysis,
@@ -146,6 +147,8 @@ export function VolatilityAnalysisCard({
 }: VolatilityAnalysisCardProps) {
   const { theme } = useTerminal();
   const isDark = theme === 'dark';
+  const isMobile = useIsMobileViewport(768);
+  const chartHeight = isMobile ? 210 : 300;
 
   const availableHoldings = useMemo(() => holdings.slice(0, 10), [holdings]);
   const [selectedTarget, setSelectedTarget] = useState<string>(() => availableHoldings[0]?.symbol ?? 'PORTFOLIO');
@@ -288,7 +291,7 @@ export function VolatilityAnalysisCard({
               <div key={idx} className="h-14 rounded bg-[#E9EFF7] dark:bg-[#1C2D42] animate-pulse" />
             ))}
           </div>
-          <div className="h-[300px] rounded bg-[#E9EFF7] dark:bg-[#1C2D42] animate-pulse" />
+          <div className="h-[210px] md:h-[300px] rounded bg-[#E9EFF7] dark:bg-[#1C2D42] animate-pulse" />
         </div>
       ) : chartSeries.length === 0 ? (
         <EmptyState
@@ -387,9 +390,9 @@ export function VolatilityAnalysisCard({
               </div>
             </div>
 
-            <div className="h-[300px] w-full min-w-0" data-testid="recharts-volatility-container">
-              <ResponsiveContainer width="100%" height={300}>
-                <ComposedChart data={chartSeries} margin={{ top: 8, right: 14, left: 0, bottom: 4 }}>
+            <div style={{ height: chartHeight }} className="w-full min-w-0" data-testid="recharts-volatility-container">
+              <ResponsiveContainer width="100%" height={chartHeight}>
+                <ComposedChart data={chartSeries} margin={{ top: 8, right: isMobile ? 6 : 14, left: 0, bottom: 4 }}>
                   <defs>
                     <linearGradient id="vol30Fill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#3978E8" stopOpacity={isDark ? 0.24 : 0.16} />
@@ -400,18 +403,18 @@ export function VolatilityAnalysisCard({
                   <XAxis
                     dataKey="date"
                     tickFormatter={formatChartDate}
-                    tick={{ fill: axisColor, fontSize: 11 }}
+                    tick={{ fill: axisColor, fontSize: isMobile ? 10 : 11 }}
                     tickLine={false}
                     axisLine={{ stroke: gridColor }}
-                    minTickGap={38}
+                    minTickGap={isMobile ? 48 : 38}
                   />
                   <YAxis
                     domain={[0, yDomainMax]}
                     tickFormatter={(val: number) => `${val}%`}
-                    tick={{ fill: axisColor, fontSize: 11 }}
+                    tick={{ fill: axisColor, fontSize: isMobile ? 10 : 11 }}
                     tickLine={false}
                     axisLine={false}
-                    width={46}
+                    width={isMobile ? 38 : 46}
                   />
                   <Tooltip
                     content={<VolatilityTooltip isDark={isDark} />}
@@ -483,13 +486,13 @@ export function VolatilityAnalysisCard({
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="wt-table-head border-t border-[#E2E8F0] dark:border-[#1F2F46]">
-                      <th className="text-left px-4 py-2 font-medium">Emiten</th>
-                      <th className="text-right px-3 py-2 font-medium">Bobot</th>
-                      <th className="text-right px-3 py-2 font-medium">Vol. 30H</th>
-                      <th className="text-right px-3 py-2 font-medium">Vol. 90H</th>
-                      <th className="text-right px-3 py-2 font-medium">Puncak 30H</th>
-                      <th className="text-left px-3 py-2 font-medium">Tren</th>
-                      <th className="text-left px-4 py-2 font-medium">Profil Risiko</th>
+                      <th className="text-left px-3 sm:px-4 py-2 font-medium wt-sticky-col">Emiten</th>
+                      <th className="text-right px-3 py-2 font-medium whitespace-nowrap">Bobot</th>
+                      <th className="text-right px-3 py-2 font-medium whitespace-nowrap">Vol. 30H</th>
+                      <th className="text-right px-3 py-2 font-medium whitespace-nowrap">Vol. 90H</th>
+                      <th className="text-right px-3 py-2 font-medium whitespace-nowrap">Puncak 30H</th>
+                      <th className="text-left px-3 py-2 font-medium whitespace-nowrap">Tren</th>
+                      <th className="text-left px-4 py-2 font-medium whitespace-nowrap">Profil Risiko</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -503,7 +506,7 @@ export function VolatilityAnalysisCard({
                             isSelected ? 'bg-[#3978E8]/10' : ''
                           }`}
                         >
-                          <td className="px-4 py-2">
+                          <td className="px-3 sm:px-4 py-2 wt-sticky-col">
                             <button
                               type="button"
                               onClick={() => setSelectedTarget(item.symbol)}

@@ -7,6 +7,7 @@ import {
   SectionHeader,
   PageHeader,
   SegmentedControl,
+  AdaptiveColumnToggle,
   EmptyState,
 } from '../components/ui/TerminalPrimitives.tsx';
 import { formatIDR, formatCompactIDR, formatPct } from '../lib/finance.ts';
@@ -153,6 +154,7 @@ export function ScreenerPage() {
   const [sortCol, setSortCol] = useState<'symbol' | 'marketCap' | 'per' | 'pbv' | 'roePct' | 'dividendYieldPct' | 'rsi14'>('roePct');
   const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(1);
+  const [showAllCols, setShowAllCols] = useState(false);
   const pageSize = 12;
 
   useEffect(() => {
@@ -391,7 +393,7 @@ export function ScreenerPage() {
                       prev.map((x) => (x.id === r.id ? { ...x, field: e.target.value as FilterField } : x))
                     )
                   }
-                  className="wt-select"
+                  className="wt-select flex-1 sm:flex-none min-w-0 max-w-full"
                 >
                   {FIELD_META.map((fm) => (
                     <option key={fm.field} value={fm.field}>
@@ -424,7 +426,7 @@ export function ScreenerPage() {
                       prev.map((x) => (x.id === r.id ? { ...x, value: Number(e.target.value) } : x))
                     )
                   }
-                  className="wt-input w-24 font-mono"
+                  className="wt-input w-20 sm:w-24 font-mono"
                 />
                 <button
                   type="button"
@@ -438,7 +440,7 @@ export function ScreenerPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E2E8F0] dark:border-[#1F2F46]">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() =>
@@ -447,7 +449,7 @@ export function ScreenerPage() {
                     { id: `r-${Date.now()}`, field: 'dividendYieldPct', op: '>=', value: 3 },
                   ])
                 }
-                className="wt-btn-secondary"
+                className="wt-btn-secondary shrink-0"
               >
                 + Tambah Kriteria
               </button>
@@ -457,23 +459,23 @@ export function ScreenerPage() {
                 onChange={(e) => setCustomExpr(e.target.value)}
                 placeholder="Ekspresi kustom, mis: per < 15 && roe > 15"
                 aria-label="Ekspresi kustom screener"
-                className="wt-input w-64 font-mono"
+                className="wt-input w-full sm:w-64 font-mono"
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <input
                 type="text"
                 value={screenerName}
                 onChange={(e) => setScreenerName(e.target.value)}
                 placeholder="Nama screener..."
                 aria-label="Nama screener untuk disimpan"
-                className="wt-input"
+                className="wt-input flex-1 min-w-0 sm:w-44"
               />
               <button
                 type="button"
                 onClick={handleSaveScreener}
-                className="wt-btn-primary"
+                className="wt-btn-primary shrink-0"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>Simpan</span>
@@ -485,6 +487,18 @@ export function ScreenerPage() {
 
       {/* Results Table */}
       <Panel>
+        <SectionHeader
+          title="Hasil Multi-Factor Screener"
+          meta={[`${filtered.length} emiten lolos`]}
+          actions={
+            paged.length > 0 ? (
+              <AdaptiveColumnToggle
+                showAllColumns={showAllCols}
+                onToggle={() => setShowAllCols((v) => !v)}
+              />
+            ) : undefined
+          }
+        />
         {paged.length === 0 ? (
           <EmptyState
             title="Tidak Ada Emiten Memenuhi Kriteria"
@@ -496,9 +510,9 @@ export function ScreenerPage() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="wt-table-head">
-                    <th className="text-left px-4 py-2.5 font-medium">Emiten</th>
-                    <th className="text-right px-3 py-2.5 font-medium">Harga</th>
-                    <th className="text-right px-3 py-2.5 font-medium">
+                    <th className="text-left px-3 sm:px-4 py-2 sm:py-2.5 font-medium wt-sticky-col">Emiten</th>
+                    <th className="text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap">Harga</th>
+                    <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                       <button
                         type="button"
                         onClick={() => toggleSort('marketCap')}
@@ -508,7 +522,7 @@ export function ScreenerPage() {
                         <SortIcon active={sortCol === 'marketCap'} asc={sortAsc} />
                       </button>
                     </th>
-                    <th className="text-right px-3 py-2.5 font-medium">
+                    <th className="text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => toggleSort('per')}
@@ -518,8 +532,8 @@ export function ScreenerPage() {
                         <SortIcon active={sortCol === 'per'} asc={sortAsc} />
                       </button>
                     </th>
-                    <th className="text-right px-3 py-2.5 font-medium">PBV</th>
-                    <th className="text-right px-3 py-2.5 font-medium">
+                    <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>PBV</th>
+                    <th className="text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => toggleSort('roePct')}
@@ -529,8 +543,8 @@ export function ScreenerPage() {
                         <SortIcon active={sortCol === 'roePct'} asc={sortAsc} />
                       </button>
                     </th>
-                    <th className="text-right px-3 py-2.5 font-medium">DER</th>
-                    <th className="text-right px-3 py-2.5 font-medium">
+                    <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>DER</th>
+                    <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                       <button
                         type="button"
                         onClick={() => toggleSort('dividendYieldPct')}
@@ -540,23 +554,23 @@ export function ScreenerPage() {
                         <SortIcon active={sortCol === 'dividendYieldPct'} asc={sortAsc} />
                       </button>
                     </th>
-                    <th className="text-right px-3 py-2.5 font-medium">RSI (14)</th>
-                    <th className="text-right px-4 py-2.5 font-medium">Watchlist</th>
+                    <th className={`text-right px-3 py-2 sm:py-2.5 font-medium whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>RSI (14)</th>
+                    <th className="text-right px-3 sm:px-4 py-2 sm:py-2.5 font-medium whitespace-nowrap">Watchlist</th>
                   </tr>
                 </thead>
                 <tbody>
                   {paged.map((s) => (
                     <tr key={s.symbol} className="wt-table-row">
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 sm:px-4 py-2 sm:py-2.5 wt-sticky-col">
                         <Link
                           to={`/stocks/${s.symbol}`}
                           className="font-mono font-semibold text-[#2563EB] dark:text-[#3978E8] hover:underline"
                         >
                           {s.symbol}
                         </Link>
-                        <div className="text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[180px]">{s.name}</div>
+                        <div className="text-[11px] text-[#475569] dark:text-[#8FA3BC] truncate max-w-[105px] sm:max-w-[180px]">{s.name}</div>
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                         <div>{formatIDR(s.close)}</div>
                         <div
                           className={`text-[10px] ${
@@ -568,26 +582,26 @@ export function ScreenerPage() {
                           {formatPct(s.changePct)}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatCompactIDR(s.marketCap)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>{formatCompactIDR(s.marketCap)}</td>
+                      <td className="px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                         {s.ratios?.per ? `${s.ratios.per.toFixed(1)}x` : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                         {s.ratios?.pbv ? `${s.ratios.pbv.toFixed(2)}x` : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                         {s.ratios?.roePct ? `${s.ratios.roePct.toFixed(1)}%` : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                         {s.ratios?.der !== null && s.ratios?.der !== undefined ? `${s.ratios.der.toFixed(2)}x` : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#0D946C] dark:text-[#16A37B]">
+                      <td className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums text-[#0D946C] dark:text-[#16A37B] whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                         {s.ratios?.dividendYieldPct ? `${s.ratios.dividendYieldPct.toFixed(2)}%` : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className={`px-3 py-2 sm:py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${showAllCols ? '' : 'hidden lg:table-cell'}`}>
                         {s.technicals.rsi14 ? s.technicals.rsi14.toFixed(1) : '—'}
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-3 sm:px-4 py-2 sm:py-2.5 text-right">
                         {watchlists[0] && (
                           <button
                             type="button"

@@ -57,8 +57,8 @@ export function MarketHeatmap({
     if (!el) return;
 
     const updateDims = () => {
-      const w = Math.max(300, Math.floor(el.clientWidth));
-      const h = w < 640 ? 460 : 420;
+      const w = Math.max(240, Math.floor(el.clientWidth));
+      const h = w < 640 ? 340 : 420;
       setDims((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
     };
 
